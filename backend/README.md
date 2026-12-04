@@ -105,6 +105,11 @@ Access tokens last 15 minutes. Refresh tokens last 30 days, can be used once, an
 | `POST /api/v1/automations/:id/run` | run its actions now, without waiting for the trigger → the run |
 | `GET /api/v1/automations/:id/runs` | the last 50 runs, newest first, with each step's result |
 | `GET/PATCH /api/v1/settings` `{timeZone?, latitude?, longitude?}` | home time zone (schedules) and location (sunrise/sunset). Defaults to the `TZ` environment variable, then the server's zone |
+| `GET /api/v1/google` | Google link: whether it's configured and linked, the URLs to enter in Google's console, whether instant updates and unlocking by voice are on, hidden devices and scenes |
+| `PATCH /api/v1/google` `{hiddenDeviceIds?, hiddenSceneIds?}` | choose what Google sees (Google re-reads the list) |
+| `POST /api/v1/google/sync` | ask Google to re-read the device list now |
+| `DELETE /api/v1/google/link` | unlink Google |
+| `GET/POST /oauth/authorize`, `POST /oauth/token`, `POST /google/fulfillment` | called by Google, not the app (see "Google Assistant") |
 | `GET /api/v1/ws` (WebSocket) | live events: `device.state`, `device.added`, `device.updated`, `device.removed`, `integration.status`, `scene.ran`, `automation.ran` |
 
 Commands per capability:
@@ -156,6 +161,42 @@ An automation has one trigger, optional conditions (all must hold) and actions t
 Attributes for device triggers and state conditions: `on`, `brightness`, `kelvin`, `position`, `locked`, `mode`, `target`, `ambient`, `online`, and the sensor kinds `temperature` (falls back to a thermostat's `ambient`), `humidity`, `pm25`, `power`, `motion`, `contact`, `battery`. `op` is `eq`, `ne`, `gt` or `lt`.
 
 A device trigger fires when the device changes *into* the matching state (with `forMinutes`, once it has stayed there that long), not on every report while it matches. Sunrise and sunset need the home location (`PATCH /settings`). An automation that has run 20 times in the last 10 minutes is skipped (and the skip logged once) until older runs age out, so one whose actions trigger it again can't loop.
+
+## Google Assistant
+
+With this set up, "Hey Google, turn on the floor lamp", "set the bedroom to 21 degrees" or "activate Movie night" work, and your devices and scenes appear in the Google Home app. That covers everything SmartHommy controls, Tuya devices included. SmartHommy is the sign-in server Google links to (OAuth 2.0) and answers Google's smart-home requests at `/google/fulfillment`.
+
+Your project stays in test mode, available only to your Google account, so there is nothing to publish or have reviewed. Google renames console pages from time to time, so the labels below may differ slightly.
+
+1. **Client ID and secret.** Run `npm run gen-secrets` and copy the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` lines into `deploy/.env`. You make these up; Google just needs the same values.
+2. **Google Cloud project.** In the [Google Cloud console](https://console.cloud.google.com), create a project and put its *project ID* (not the name or number) in `GOOGLE_PROJECT_ID`.
+3. **Smart home integration.** In the [Google Home Developer Console](https://console.home.google.com), create a project for that Cloud project and add a **cloud-to-cloud** integration:
+   - Fulfillment URL: `https://home.example.com/google/fulfillment`
+   - OAuth client ID / secret: the two values from step 1
+   - Authorization URL: `https://home.example.com/oauth/authorize`
+   - Token URL: `https://home.example.com/oauth/token`
+   - Pick the device types you have (lights, outlets, switches, thermostats, blinds, locks, sensors, scenes).
+
+   The SmartHommy app shows these URLs for your server under **Settings → Google Assistant**.
+4. **Instant updates (recommended).** In the Cloud console, enable the **HomeGraph API**, create a **service account** and a **JSON key** for it, and put the key in `.env` base64-encoded: `GOOGLE_SERVICE_ACCOUNT_JSON=$(base64 -w0 key.json)`. With it, changes from switches, other apps and automations show up in Google Home at once, and new or renamed devices reach Google without re-linking. Without it, Google asks for state when it needs it.
+5. **Locks (optional).** Google can always lock. To also unlock by voice, set `GOOGLE_UNLOCK_PIN` to 4–12 digits; Google asks you to say it first.
+6. **Restart and link.** `docker compose up -d`, then in the Google Home app: **+ → Set up device → Works with Google**, find your integration (it has a `[test]` prefix) and sign in with your SmartHommy username and password.
+
+To unlink, remove it in the Google Home app, or use **Unlink** in the SmartHommy app. Choose which devices and scenes Google sees in the app too; hidden ones disappear from Google and can't be controlled through it.
+
+What Google can do with each device:
+
+| SmartHommy | Google |
+|---|---|
+| Light, switch, plug, fan, purifier, speaker | On/off (type follows the device kind) |
+| Brightness, white temperature, colour | Brightness, ColorSetting |
+| Thermostat | TemperatureSetting: target, mode (`off`/`heat`/`cool`/`auto` as the device supports), room temperature; "turn off" sets mode off |
+| Blinds | OpenClose with any percentage |
+| Lock | LockUnlock (unlocking needs the PIN) |
+| Temperature, humidity, PM2.5 sensors | Read-only TemperatureControl, HumiditySetting, SensorState; a door/window sensor reads as open/closed |
+| Scene | Scene ("activate …") |
+
+Not exposed: cameras, motion sensors, power and battery readings.
 
 ## Adding an integration
 

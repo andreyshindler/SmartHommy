@@ -34,6 +34,7 @@ const errorMessage = (err: unknown) => (err instanceof Error ? err.message : Str
 export class SceneService {
   /** Called with the ids of automations that use a scene; set by AutomationService. */
   usedBy: (sceneId: string) => Promise<string[]> = async () => [];
+  private readonly listeners = new Set<() => void>();
 
   constructor(
     private readonly db: Db,
@@ -58,6 +59,7 @@ export class SceneService {
       'INSERT INTO scenes (id, name, icon, actions, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING *',
       [randomUUID(), input.name, input.icon ?? null, JSON.stringify(input.actions), input.sortOrder ?? 0],
     );
+    this.changed();
     return toScene(row!);
   }
 
@@ -74,6 +76,7 @@ export class SceneService {
         patch.sortOrder ?? current.sortOrder,
       ],
     );
+    this.changed();
     return toScene(row!);
   }
 
@@ -82,6 +85,17 @@ export class SceneService {
     const users = await this.usedBy(id);
     if (users.length) throw new BadRequestError(`This scene is used by ${users.join(', ')}. Remove it there first.`);
     await this.db.query('DELETE FROM scenes WHERE id = $1', [id]);
+    this.changed();
+  }
+
+  /** Called after a scene is created, changed or deleted (Google re-reads the list). */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private changed() {
+    for (const l of this.listeners) l();
   }
 
   /**

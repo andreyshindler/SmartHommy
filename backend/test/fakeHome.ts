@@ -31,6 +31,10 @@ export class FakeHome {
     },
   ];
 
+  constructor(extra: DiscoveredDevice[] = []) {
+    this.devices.push(...extra);
+  }
+
   /** Push a new state, as a real integration would when a device changes. */
   async report(externalId: string, capabilities: Capability[]): Promise<void> {
     await this.ctx!.reportState(externalId, { capabilities });

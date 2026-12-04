@@ -21,6 +21,10 @@ import { integrationRoutes } from './routes/integrations.js';
 import { homeRoutes } from './routes/home.js';
 import { wsRoutes } from './routes/ws.js';
 import { automationRoutes } from './routes/automations.js';
+import { googleApiRoutes, googlePublicRoutes } from './routes/google.js';
+import { OAuthServer } from './google/oauth.js';
+import { HomeGraphClient, type Fetch, type ServiceAccount } from './google/homegraph.js';
+import { GoogleService } from './google/service.js';
 
 export interface AppOptions {
   db: Db;
@@ -32,6 +36,17 @@ export interface AppOptions {
   corsOrigins?: string[];
   /** Schedules use this until a time zone is set in the app. Default: the server's. */
   defaultTimeZone?: string;
+  /** Google voice control; off when not given. */
+  google?: {
+    clientId: string;
+    clientSecret: string;
+    projectId: string;
+    /** Without it Google polls (QUERY) instead of receiving state changes, and new devices need a re-sync from Google. */
+    serviceAccount?: ServiceAccount;
+    unlockPin?: string;
+    /** For tests: replaces calls to Google's APIs. */
+    fetch?: Fetch;
+  };
   logger?: FastifyServerOptions['logger'];
 }
 
@@ -44,6 +59,7 @@ export interface Services {
   scenes: SceneService;
   automations: AutomationService;
   settings: SettingsService;
+  google: GoogleService | null;
 }
 
 declare module 'fastify' {
@@ -60,15 +76,31 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const devices = new DeviceService(opts.db, bus);
   const settings = new SettingsService(opts.db, opts.defaultTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const scenes = new SceneService(opts.db, bus, devices);
+  const rooms = new RoomService(opts.db);
+  const g = opts.google;
+  const google = g
+    ? new GoogleService(
+        opts.db,
+        bus,
+        devices,
+        rooms,
+        scenes,
+        new OAuthServer(opts.db, { clientId: g.clientId, clientSecret: g.clientSecret, projectId: g.projectId }),
+        g.serviceAccount ? new HomeGraphClient(g.serviceAccount, g.fetch) : null,
+        app.log,
+        { unlockPin: g.unlockPin, integrationNames: Object.fromEntries(opts.integrations.map((i) => [i.id, i.displayName])) },
+      )
+    : null;
   const services: Services = {
     bus,
     auth: new AuthService(opts.db, opts.adminUsername, opts.adminPasswordHash),
     devices,
-    rooms: new RoomService(opts.db),
+    rooms,
     integrations: new IntegrationManager(opts.db, new SecretBox(opts.secretsKey), bus, devices, app.log, opts.integrations),
     scenes,
     automations: new AutomationService(opts.db, bus, devices, scenes, settings, app.log),
     settings,
+    google,
   };
   app.decorate('services', services);
 
@@ -109,13 +141,16 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       await api.register(roomRoutes);
       await api.register(integrationRoutes);
       await api.register(automationRoutes);
+      await api.register(googleApiRoutes);
     },
     { prefix: '/api/v1' },
   );
   await app.register(wsRoutes, { prefix: '/api/v1' });
+  if (google) await app.register(googlePublicRoutes);
 
   app.addHook('onClose', async () => {
     services.automations.stop();
+    services.google?.stop();
     await services.integrations.stopAll();
   });
 

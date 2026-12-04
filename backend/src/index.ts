@@ -4,6 +4,7 @@ import { openDb } from './db/db.js';
 import { migrate } from './db/migrate.js';
 import { buildApp } from './app.js';
 import { builtInIntegrations } from './integrations/registry.js';
+import { parseServiceAccount } from './google/homegraph.js';
 
 async function main() {
   const config = loadConfig();
@@ -22,16 +23,37 @@ async function main() {
     adminPasswordHash: config.ADMIN_PASSWORD_HASH,
     integrations: builtInIntegrations,
     defaultTimeZone: config.TZ,
+    google:
+      config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET && config.GOOGLE_PROJECT_ID
+        ? {
+            clientId: config.GOOGLE_CLIENT_ID,
+            clientSecret: config.GOOGLE_CLIENT_SECRET,
+            projectId: config.GOOGLE_PROJECT_ID,
+            serviceAccount: config.GOOGLE_SERVICE_ACCOUNT_JSON ? parseServiceAccount(config.GOOGLE_SERVICE_ACCOUNT_JSON) : undefined,
+            unlockPin: config.GOOGLE_UNLOCK_PIN,
+          }
+        : undefined,
     corsOrigins: config.CORS_ORIGINS?.split(',').map((s) => s.trim()).filter(Boolean),
     logger: {
       level: config.LOG_LEVEL,
-      redact: ['req.headers.authorization', 'req.body.password', 'req.body.accessSecret'],
+      redact: [
+        'req.headers.authorization',
+        'req.body.password',
+        'req.body.accessSecret',
+        'req.body.client_secret',
+        'req.body.code',
+        'req.body.refresh_token',
+      ],
     },
   });
   if (applied.length) app.log.info({ applied }, 'Database migrations applied');
 
   await app.services.integrations.startAll();
   await app.services.automations.start();
+  app.services.google?.start();
+  if (app.services.google) {
+    app.log.info({ reportState: app.services.google.reportsState }, 'Google voice control is on');
+  }
   await app.listen({ host: config.HOST, port: config.PORT });
 
   const shutdown = async (signal: string) => {
