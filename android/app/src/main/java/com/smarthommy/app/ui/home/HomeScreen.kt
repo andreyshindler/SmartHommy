@@ -25,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,6 +53,8 @@ import com.smarthommy.app.data.network.LiveStatus
 import com.smarthommy.app.ui.HomeViewModel
 import com.smarthommy.app.ui.canToggle
 import com.smarthommy.app.ui.components.LiveBadge
+import com.smarthommy.app.ui.components.appChipBorder
+import com.smarthommy.app.ui.components.appChipColors
 import com.smarthommy.app.ui.components.PillToggle
 import com.smarthommy.app.ui.components.StatTile
 import com.smarthommy.app.ui.isOn
@@ -183,18 +184,8 @@ private fun RoomChips(rooms: List<Room>, selected: String?, onSelect: (String?) 
                 label = { Text(room?.name ?: "All") },
                 shape = RoundedCornerShape(19.dp),
                 modifier = Modifier.heightIn(min = 44.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = Palette.Surface,
-                    labelColor = Palette.TextSoft,
-                    selectedContainerColor = Palette.Amber,
-                    selectedLabelColor = Palette.Ground,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isSelected,
-                    borderColor = Palette.Border,
-                    selectedBorderColor = Palette.Amber,
-                ),
+                colors = appChipColors(),
+                border = appChipBorder(isSelected),
             )
         }
     }

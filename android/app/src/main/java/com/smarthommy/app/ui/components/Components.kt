@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -115,6 +116,23 @@ fun PillToggle(on: Boolean, label: String, onToggle: () -> Unit, onTrack: Color,
         }
     }
 }
+
+/** Amber selection, as in the Home room chips. */
+@Composable
+fun appChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = Palette.Surface,
+    labelColor = Palette.TextSoft,
+    selectedContainerColor = Palette.Amber,
+    selectedLabelColor = Palette.Ground,
+)
+
+@Composable
+fun appChipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = Palette.Border,
+    selectedBorderColor = Palette.Amber,
+)
 
 /** Small "Live" indicator for the WebSocket connection. */
 @Composable

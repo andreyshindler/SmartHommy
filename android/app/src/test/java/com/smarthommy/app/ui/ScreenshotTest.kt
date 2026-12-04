@@ -57,7 +57,7 @@ class ScreenshotTest {
         device(TestData.LAMP_JSON).copy(id = "d4", name = "Ceiling light", roomId = "r3", capabilities = device(TestData.LAMP_JSON).capabilities.map {
             if (it is com.smarthommy.app.data.model.OnOff) it.copy(state = com.smarthommy.app.data.model.OnOff.State(false)) else it
         }),
-        device(TestData.LAMP_JSON).copy(id = "d5", name = "Hall plug", kind = "outlet", online = false, capabilities = device(TestData.LAMP_JSON).capabilities.take(1)),
+        device(TestData.LAMP_JSON).copy(id = "d5", name = "Hall plug", kind = "plug", online = false, capabilities = device(TestData.LAMP_JSON).capabilities.take(1)),
     )
 
     private val tuyaSchema = AppJson.parseToJsonElement(

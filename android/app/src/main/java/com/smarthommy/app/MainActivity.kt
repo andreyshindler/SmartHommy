@@ -101,6 +101,7 @@ private fun SignedInApp() {
 
     Scaffold(
         containerColor = Palette.Ground,
+        contentColor = Palette.Text,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (showBar) {

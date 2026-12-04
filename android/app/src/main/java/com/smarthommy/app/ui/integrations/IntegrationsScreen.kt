@@ -195,9 +195,9 @@ private fun ConnectedCard(info: IntegrationInfo, busy: Boolean, onSync: () -> Un
                 Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Coral)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onSync, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) { Text("Sync now") }
-                OutlinedButton(onClick = onEdit, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) { Text("Settings") }
-                OutlinedButton(onClick = onDisconnect, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) {
+                OutlinedButton(onClick = onSync, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Sync", maxLines = 1) }
+                OutlinedButton(onClick = onEdit, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Settings", maxLines = 1) }
+                OutlinedButton(onClick = onDisconnect, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Text("Remove", color = Palette.Coral)
                 }
             }

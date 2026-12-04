@@ -12,7 +12,7 @@ import com.smarthommy.app.data.model.Thermostat
 fun Double.pretty(): String = if (this % 1.0 == 0.0) toLong().toString() else "%.1f".format(this)
 
 fun Sensor.State.display(): String = when (kind) {
-    "motion" -> if (flag == true) "Motion" else "Clear"
+    "motion" -> if (flag == true) "Detected" else "Clear"
     "contact" -> if (flag == true) "Open" else "Closed"
     "temperature" -> "${number?.pretty() ?: "–"}°"
     else -> "${number?.pretty() ?: "–"}${unit?.let { if (it == "%") "%" else " $it" } ?: ""}"

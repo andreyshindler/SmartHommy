@@ -180,8 +180,8 @@ fun ColourSwatches(current: String?, accent: Color, onPick: (String) -> Unit) {
 fun ThermostatDial(cap: Thermostat, accent: Color, onTarget: (Double) -> Unit) {
     val range = cap.range
     val fraction = ((cap.state.target - range.min) / (range.max - range.min)).toFloat().coerceIn(0f, 1f)
-    Box(Modifier.size(260.dp, 250.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(260.dp)) {
+    Box(Modifier.size(260.dp, 300.dp)) {
+        Canvas(Modifier.size(260.dp).align(Alignment.TopCenter)) {
             val stroke = 18.dp.toPx()
             val inset = stroke / 2 + 8.dp.toPx()
             val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
@@ -189,17 +189,29 @@ fun ThermostatDial(cap: Thermostat, accent: Color, onTarget: (Double) -> Unit) {
             drawArc(accent, 135f, 270f * fraction, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
             drawCircle(Palette.Surface, radius = size.minDimension / 2 - inset - stroke)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 10.dp)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.size(260.dp).align(Alignment.TopCenter),
+        ) {
             Text(
-                if (cap.state.mode == "off") "OFF" else "HEATING TO",
+                when (cap.state.mode) {
+                    "off" -> "OFF"
+                    "heat" -> "HEATING TO"
+                    "cool" -> "COOLING TO"
+                    else -> "SET TO"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = Palette.Muted,
             )
             Text("${cap.state.target.pretty()}°", fontSize = 56.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-2).sp)
             cap.state.ambient?.let { Text("Now ${it.pretty()}°", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted) }
         }
-        RoundButton("−", "Lower temperature", Modifier.align(Alignment.BottomStart)) { onTarget(range.snap(cap.state.target - range.step)) }
-        RoundButton("+", "Raise temperature", Modifier.align(Alignment.BottomEnd)) { onTarget(range.snap(cap.state.target + range.step)) }
+        // In the ring's open bottom, clear of its ends.
+        Row(horizontalArrangement = Arrangement.spacedBy(72.dp), modifier = Modifier.align(Alignment.BottomCenter)) {
+            RoundButton("−", "Lower temperature", Modifier) { onTarget(range.snap(cap.state.target - range.step)) }
+            RoundButton("+", "Raise temperature", Modifier) { onTarget(range.snap(cap.state.target + range.step)) }
+        }
     }
 }
 

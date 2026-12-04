@@ -26,7 +26,7 @@ object TestData {
     }"""
 
     const val BLIND_JSON = """{
-      "id": "d3", "integrationId": "tuya", "externalId": "bf03", "name": "Blinds", "kind": "cover", "online": true,
+      "id": "d3", "integrationId": "tuya", "externalId": "bf03", "name": "Blinds", "kind": "blinds", "online": true,
       "capabilities": [{"type": "OpenClose", "state": {"percent": 30}}]
     }"""
 

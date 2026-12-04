@@ -42,6 +42,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smarthommy.app.data.IntegrationsRepository
 import com.smarthommy.app.ui.components.PasswordField
+import com.smarthommy.app.ui.components.appChipBorder
+import com.smarthommy.app.ui.components.appChipColors
 import com.smarthommy.app.ui.components.SquareIconButton
 import com.smarthommy.app.ui.containerViewModel
 import com.smarthommy.app.ui.theme.AppIcons
@@ -216,6 +218,8 @@ private fun FieldEditor(f: ConfigField, value: String, error: String?, disabled:
                         onClick = { onChange(opt) },
                         enabled = !disabled,
                         label = { Text(opt) },
+                        colors = appChipColors(),
+                        border = appChipBorder(value == opt),
                         modifier = Modifier.heightIn(min = 44.dp),
                     )
                 }
