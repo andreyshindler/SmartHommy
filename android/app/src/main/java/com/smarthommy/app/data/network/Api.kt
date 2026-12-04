@@ -8,6 +8,8 @@ import com.smarthommy.app.data.model.AutomationRun
 import com.smarthommy.app.data.model.AutomationRunsResponse
 import com.smarthommy.app.data.model.AutomationsResponse
 import com.smarthommy.app.data.model.AvailableIntegrationsResponse
+import com.smarthommy.app.data.model.GoogleStatus
+import com.smarthommy.app.data.model.GoogleVisibility
 import com.smarthommy.app.data.model.HomeSettings
 import com.smarthommy.app.data.model.Scene
 import com.smarthommy.app.data.model.SceneInput
@@ -95,6 +97,15 @@ interface ApiService {
     @GET("settings") suspend fun settings(): HomeSettings
 
     @PATCH("settings") suspend fun updateSettings(@Body body: JsonObject): HomeSettings
+
+    @GET("google") suspend fun google(): GoogleStatus
+
+    /** Returns only the visibility lists; merge them into the status. */
+    @PATCH("google") suspend fun updateGoogle(@Body body: GoogleVisibility): GoogleVisibility
+
+    @POST("google/sync") suspend fun syncGoogle(): retrofit2.Response<Unit>
+
+    @DELETE("google/link") suspend fun unlinkGoogle(): retrofit2.Response<Unit>
 }
 
 /** Authenticated HTTP client + Retrofit service for one server. */

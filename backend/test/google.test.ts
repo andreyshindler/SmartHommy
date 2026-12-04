@@ -318,7 +318,10 @@ describe('Google voice control', () => {
       const tokens = await link();
       expect(tokens).toMatchObject({ token_type: 'Bearer', expires_in: 3600 });
       expect(tokens.refresh_token).toBeTruthy();
-      expect((await app.inject({ method: 'GET', url: '/api/v1/google', headers: auth })).json()).toMatchObject({ configured: true, linked: true });
+      const status = (await app.inject({ method: 'GET', url: '/api/v1/google', headers: auth })).json();
+      expect(status).toMatchObject({ configured: true, linked: true, unlockByVoice: true });
+      // The motion-only sensor has nothing Google can show.
+      expect(status.unsupportedDeviceIds).toEqual([id.pir]);
 
       const refreshed = await token({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token }, true);
       expect(refreshed.statusCode).toBe(200);

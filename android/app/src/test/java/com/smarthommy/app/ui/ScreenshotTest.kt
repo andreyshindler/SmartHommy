@@ -7,12 +7,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.smarthommy.app.data.AutomationsState
+import com.smarthommy.app.data.GoogleState
 import com.smarthommy.app.data.HomeState
 import com.smarthommy.app.data.IntegrationsState
 import com.smarthommy.app.data.TestData
 import com.smarthommy.app.data.model.AppJson
 import com.smarthommy.app.data.model.AutomationsResponse
 import com.smarthommy.app.data.model.AvailableIntegration
+import com.smarthommy.app.data.model.GoogleStatus
 import com.smarthommy.app.data.model.HomeSettings
 import com.smarthommy.app.data.model.ScenesResponse
 import com.smarthommy.app.data.model.Device
@@ -28,6 +30,7 @@ import com.smarthommy.app.ui.automations.EditorUi
 import com.smarthommy.app.ui.automations.SceneDraft
 import com.smarthommy.app.ui.automations.SceneEditorScreen
 import com.smarthommy.app.ui.device.DeviceScreen
+import com.smarthommy.app.ui.google.GoogleScreen
 import com.smarthommy.app.ui.home.HomeScreen
 import com.smarthommy.app.ui.integrations.ConnectScreen
 import com.smarthommy.app.ui.integrations.ConnectUiState
@@ -166,7 +169,8 @@ class ScreenshotTest {
         SettingsScreen(
             "https://home.example.com", "me", LiveStatus.Live, "0.1.0",
             home = AppJson.decodeFromString<HomeSettings>(TestData.SETTINGS_JSON),
-            onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
+            google = GoogleState(loading = false, status = googleLinked),
+            onOpenGoogle = {}, onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
         )
     }
 
@@ -212,6 +216,31 @@ class ScreenshotTest {
         SceneEditorScreen(
             EditorUi(SceneDraft(s.name, s.icon ?: "sparkle", s.actions), isNew = false),
             automationDevices, onEdit = {}, onSave = {}, onDelete = {}, onRun = {}, onBack = {},
+        )
+    }
+
+    private val googleLinked = AppJson.decodeFromString<GoogleStatus>(TestData.GOOGLE_JSON)
+
+    @Test
+    fun google() = capture("google") {
+        GoogleScreen(
+            GoogleState(loading = false, status = googleLinked), automationDevices + device(TestData.CAMERA_JSON), rooms, scenes,
+            now = now, zone = london,
+            onBack = {}, onRetry = {}, onCopy = { _, _ -> }, onDeviceVisible = { _, _ -> }, onSceneVisible = { _, _ -> }, onSync = {}, onUnlink = {},
+        )
+    }
+
+    @Test
+    fun googleSetup() = capture("google-setup") {
+        GoogleScreen(
+            GoogleState(loading = false, status = GoogleStatus(
+                configured = false,
+                fulfillmentUrl = "https://home.example.com/google/fulfillment",
+                authorizeUrl = "https://home.example.com/oauth/authorize",
+                tokenUrl = "https://home.example.com/oauth/token",
+            )),
+            automationDevices, rooms, scenes, now = now, zone = london,
+            onBack = {}, onRetry = {}, onCopy = { _, _ -> }, onDeviceVisible = { _, _ -> }, onSceneVisible = { _, _ -> }, onSync = {}, onUnlink = {},
         )
     }
 }

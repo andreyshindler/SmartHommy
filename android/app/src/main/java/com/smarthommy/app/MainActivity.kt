@@ -46,6 +46,7 @@ import com.smarthommy.app.ui.home.HomeRoute
 import com.smarthommy.app.ui.integrations.ConnectRoute
 import com.smarthommy.app.ui.integrations.IntegrationsRoute
 import com.smarthommy.app.ui.login.LoginRoute
+import com.smarthommy.app.ui.google.GoogleRoute
 import com.smarthommy.app.ui.settings.SettingsRoute
 import com.smarthommy.app.ui.theme.AppIcons
 import com.smarthommy.app.ui.theme.Palette
@@ -78,6 +79,7 @@ private object Routes {
     const val AUTOMATIONS = "automations"
     const val INTEGRATIONS = "integrations"
     const val SETTINGS = "settings"
+    const val GOOGLE = "settings/google"
     const val DEVICE = "device/{id}"
     const val CONNECT = "connect/{id}"
     const val AUTOMATION = "automation/{id}"
@@ -175,7 +177,12 @@ private fun SignedInApp() {
                     onMessage = { snackbar.showSnackbar(it) },
                 )
             }
-            composable(Routes.SETTINGS) { SettingsRoute(onMessage = { snackbar.showSnackbar(it) }) }
+            composable(Routes.SETTINGS) {
+                SettingsRoute(onOpenGoogle = { nav.navigate(Routes.GOOGLE) }, onMessage = { snackbar.showSnackbar(it) })
+            }
+            composable(Routes.GOOGLE) {
+                GoogleRoute(onBack = { nav.popBackStack() }, onMessage = { snackbar.showSnackbar(it) })
+            }
             composable(Routes.DEVICE) { e ->
                 DeviceRoute(deviceId = e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
             }

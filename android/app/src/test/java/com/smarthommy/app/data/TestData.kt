@@ -82,4 +82,21 @@ object TestData {
     ]}"""
 
     const val SETTINGS_JSON = """{"timeZone": "Europe/London", "latitude": 51.5072, "longitude": -0.1276}"""
+
+    const val CAMERA_JSON = """{
+      "id": "d7", "integrationId": "tuya", "externalId": "bf07", "name": "Door camera", "kind": "camera", "online": true,
+      "capabilities": [{"type": "OnOff", "state": {"on": true}}]
+    }"""
+
+    /** GET /google when linked, as the backend sends it. */
+    const val GOOGLE_JSON = """{
+      "configured": true,
+      "fulfillmentUrl": "https://home.example.com/google/fulfillment",
+      "authorizeUrl": "https://home.example.com/oauth/authorize",
+      "tokenUrl": "https://home.example.com/oauth/token",
+      "linked": true, "linkedAt": "2026-12-02T18:04:00Z", "lastUsedAt": "2026-12-04T11:41:00Z",
+      "reportState": true, "unlockByVoice": false,
+      "hiddenDeviceIds": ["d5"], "hiddenSceneIds": [],
+      "unsupportedDeviceIds": ["d6", "d7"]
+    }"""
 }

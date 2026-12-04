@@ -35,6 +35,7 @@ class SmartHommyApp : Application() {
                         container.home.clear()
                         container.integrations.clear()
                         container.automations.clear()
+                        container.google.clear()
                     }
                     else -> if (s !is SessionState.Loading) container.live.stop()
                 }

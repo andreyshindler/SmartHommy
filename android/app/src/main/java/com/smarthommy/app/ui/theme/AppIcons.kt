@@ -56,6 +56,9 @@ object AppIcons {
     val Moon by lazy { icon("moon", "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z") }
     val Film by lazy { icon("film", "M3 5h18v14H3zM7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4") }
     val Door by lazy { icon("door", "M5 21V3h11v18M16 21h3M12 12h.01M3 21h2") }
+    val Mic by lazy { icon("mic", "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z", "M5 11a7 7 0 0 0 14 0M12 18v3") }
+    val Copy by lazy { icon("copy", "M9 9h11v11H9z", "M5 15H4V4h11v1") }
+    val Check by lazy { icon("check", "M5 12l5 5 9-10") }
     val Sparkle by lazy { icon("sparkle", "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z") }
 
     /** Icons a scene can have, by the name stored on the server. */

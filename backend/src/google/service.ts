@@ -138,7 +138,17 @@ export class GoogleService {
   }
 
   async status() {
-    return { ...(await this.oauth.isLinked()), reportState: this.reportsState, unlockByVoice: !!this.opts.unlockPin, ...(await this.settings()) };
+    // Devices Google has no device type or trait for (cameras, motion-only sensors…).
+    const unsupportedDeviceIds = (await this.devices.list())
+      .filter((d) => toGoogleDevice(d, { willReportState: false }) === null)
+      .map((d) => d.id);
+    return {
+      ...(await this.oauth.isLinked()),
+      reportState: this.reportsState,
+      unlockByVoice: !!this.opts.unlockPin,
+      ...(await this.settings()),
+      unsupportedDeviceIds,
+    };
   }
 
   /** Unlink from the app: Google's tokens stop working and it asks to link again. */

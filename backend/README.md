@@ -105,7 +105,7 @@ Access tokens last 15 minutes. Refresh tokens last 30 days, can be used once, an
 | `POST /api/v1/automations/:id/run` | run its actions now, without waiting for the trigger → the run |
 | `GET /api/v1/automations/:id/runs` | the last 50 runs, newest first, with each step's result |
 | `GET/PATCH /api/v1/settings` `{timeZone?, latitude?, longitude?}` | home time zone (schedules) and location (sunrise/sunset). Defaults to the `TZ` environment variable, then the server's zone |
-| `GET /api/v1/google` | Google link: whether it's configured and linked, the URLs to enter in Google's console, whether instant updates and unlocking by voice are on, hidden devices and scenes |
+| `GET /api/v1/google` | Google link: whether it's configured and linked, the URLs to enter in Google's console, whether instant updates and unlocking by voice are on, hidden devices and scenes, devices Google can't use |
 | `PATCH /api/v1/google` `{hiddenDeviceIds?, hiddenSceneIds?}` | choose what Google sees (Google re-reads the list) |
 | `POST /api/v1/google/sync` | ask Google to re-read the device list now |
 | `DELETE /api/v1/google/link` | unlink Google |

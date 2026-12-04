@@ -20,7 +20,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import com.smarthommy.app.data.GoogleState
 import com.smarthommy.app.data.model.HomeSettings
+import com.smarthommy.app.ui.google.summary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -53,13 +55,17 @@ import com.smarthommy.app.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsRoute(onMessage: suspend (String) -> Unit) {
+fun SettingsRoute(onOpenGoogle: () -> Unit, onMessage: suspend (String) -> Unit) {
     val container = appContainer()
     val session by container.session.state.collectAsStateWithLifecycle()
     val live by container.live.status.collectAsStateWithLifecycle()
     val automations by container.automations.state.collectAsStateWithLifecycle()
+    val google by container.google.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { if (automations.settings == null) container.automations.refresh() }
+    LaunchedEffect(Unit) {
+        launch { container.google.refresh() }
+        if (automations.settings == null) container.automations.refresh()
+    }
     val signedIn = session as? SessionState.LoggedIn
     SettingsScreen(
         server = signedIn?.serverUrl.orEmpty(),
@@ -67,6 +73,8 @@ fun SettingsRoute(onMessage: suspend (String) -> Unit) {
         live = live,
         version = BuildConfig.VERSION_NAME,
         home = automations.settings,
+        google = google,
+        onOpenGoogle = onOpenGoogle,
         onTimeZone = { tz -> scope.launch { container.automations.setTimeZone(tz)?.let { onMessage(it) } } },
         onLocation = { lat, lon -> scope.launch { container.automations.setLocation(lat, lon)?.let { onMessage(it) } } },
         onSignOut = { container.scope.launch { container.session.logout() } },
@@ -80,6 +88,8 @@ fun SettingsScreen(
     live: LiveStatus,
     version: String,
     home: HomeSettings?,
+    google: GoogleState,
+    onOpenGoogle: () -> Unit,
     onTimeZone: (String) -> Unit,
     onLocation: (Double?, Double?) -> Unit,
     onSignOut: () -> Unit,
@@ -117,6 +127,12 @@ fun SettingsScreen(
             color = Palette.Muted,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
+        SectionLabel("Voice control", Modifier.padding(top = 12.dp))
+        Card {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Line("Google Assistant", google.summary(), onClick = onOpenGoogle, clickLabel = "Open Google Assistant settings")
+            }
+        }
         SectionLabel("Account", Modifier.padding(top = 12.dp))
         Card {
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -158,12 +174,12 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun Line(label: String, value: String, onClick: (() -> Unit)? = null) {
+private fun Line(label: String, value: String, onClick: (() -> Unit)? = null, clickLabel: String = "Change $label") {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Change $label", onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, modifier = Modifier.weight(1f))

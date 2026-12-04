@@ -2,6 +2,7 @@ package com.smarthommy.app
 
 import android.content.Context
 import com.smarthommy.app.data.AutomationsRepository
+import com.smarthommy.app.data.GoogleRepository
 import com.smarthommy.app.data.HomeRepository
 import com.smarthommy.app.data.IntegrationsRepository
 import com.smarthommy.app.data.network.ApiClient
@@ -48,6 +49,7 @@ class AppContainer(context: Context) {
     val home = HomeRepository(::api)
     val integrations = IntegrationsRepository(::api, home)
     val automations = AutomationsRepository(::api)
+    val google = GoogleRepository(::api)
 
     val live: LiveUpdates by lazy {
         LiveUpdates(
