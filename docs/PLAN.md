@@ -152,15 +152,17 @@ GET    /devices/:id
 POST   /devices/:id/commands       → { capability, params }
 PATCH  /devices/:id                → rename, move room, favourite
 GET    /rooms   POST /rooms   PATCH /rooms/:id
-GET    /scenes  POST /scenes  POST /scenes/:id/run
-GET    /automations  POST /automations  PATCH /automations/:id
+GET    /scenes  POST /scenes  PATCH|DELETE /scenes/:id  POST /scenes/:id/run
+GET    /automations  POST /automations  GET|PATCH|DELETE /automations/:id
+POST   /automations/:id/run        GET /automations/:id/runs
+GET    /settings  PATCH /settings  → home time zone + location (for sunrise/sunset)
 GET    /integrations               → connected, with health
 GET    /integrations/available     → plugins + configSchema
 POST   /integrations/:id/connect   → credentials or start OAuth
 POST   /integrations/:id/sync
 DELETE /integrations/:id
 GET    /history/:deviceId?metric=…&from=…&to=…
-WS     /ws                         → device.state, device.added, automation.ran, integration.health
+WS     /ws                         → device.state, device.added, scene.ran, automation.ran, integration.status
 POST   /google/fulfillment         → Google smart home intents
 GET    /oauth/authorize, POST /oauth/token   → account linking for Google
 ```
@@ -169,10 +171,10 @@ GET    /oauth/authorize, POST /oauth/token   → account linking for Google
 `users`, `homes`, `rooms`, `integrations` (type, encrypted config, status), `devices`, `device_state` (latest), `state_history` (time series), `scenes`, `scene_actions`, `automations` (JSON trigger/condition/action), `automation_runs`, `oauth_clients`, `oauth_tokens`, `audit_log`.
 
 ### Automation engine
-- **Triggers:** device state change, time/cron, sunrise/sunset (with offset), geofence (reported by the app), webhook.
-- **Conditions:** state, time window, day of week, someone home or away.
-- **Actions:** device commands, run a scene, delay, notification (FCM push), webhook.
-- Stored as JSON and evaluated by a worker that listens on the event bus. Schedules run in-process (persisted in Postgres).
+- **Triggers:** device state change (optionally held for N minutes), time of day + week days, sunrise/sunset with an offset. *Later:* geofence (reported by the app), webhook.
+- **Conditions:** device state, time window (can wrap midnight), week days, sun up/down. *Later:* someone home or away.
+- **Actions:** device commands, run a scene, delay. *Later:* notification (FCM push), webhook.
+- Stored as JSON in Postgres and run in the API process: a once-a-minute tick for schedules and "held for" triggers, and the event bus for device changes. Device triggers fire on the change *into* the matching state, not on every report while it matches. Sunrise and sunset are computed locally (NOAA formulas) from the home's location; times follow the home's time zone, DST included. A loop guard pauses an automation that runs 20 times in 10 minutes, and the last 50 runs of each are kept.
 
 ---
 
@@ -221,7 +223,7 @@ smarthommy/
 |---|---|
 | **0. Foundations** | Repo layout (`backend/`, `android/`, `docs/`), Docker Compose, auth, canonical model, WebSocket |
 | **1. Tuya MVP** | Tuya plugin (discover, control, live state), Home dashboard, rooms, device detail for lights, plugs and climate |
-| **2. Google** | Google Assistant fulfillment + OAuth account linking + Report State; Nest through SDM; evaluate Home APIs for Android |
+| **2. Google** | **Voice control first:** Google Assistant fulfillment + OAuth account linking + Report State (scenes too). Then Nest through SDM; evaluate Home APIs for Android |
 | **3. Automations & scenes** | Engine, scheduler, sunrise/sunset, geofence, push notifications, Automations UI |
 | **4. Polish & reach** | Widgets, Quick Settings tiles, device-controls panel, web dashboard, multi-user / roles |
 | **5. Grow** | Energy dashboard (TimescaleDB), cameras (WebRTC/HLS), more plugins (Home Assistant, MQTT, Shelly, Hue), optional **home agent** (small Docker container on a Raspberry Pi at home that connects out to the VPS for LAN/Matter/Zigbee control), Wear OS, AI natural-language commands |
@@ -237,7 +239,8 @@ smarthommy/
 | First integration | **Tuya** |
 | Android structure | **One `:app` module, manual DI** (an `AppContainer`) while it's a one-person app; split into modules and add Hilt/Room when features or the offline cache need them |
 | Local control / home agent | Open: decide before phase 5 |
-| Google order (voice control vs. controlling Google devices) | Open: decide before phase 2 |
+| Google order | **Voice control first**: "Hey Google" and the Google Home app control SmartHommy devices (4.2 A: cloud-to-cloud fulfillment, OAuth account linking, Report State). That covers every device, Tuya included, for one piece of work. Controlling Google / Nest devices *from* SmartHommy (4.2 B) follows |
+| Automations before Google | Scenes and automations (phase 3) are built before phase 2, so voice control can run scenes from the start |
 
 ## 11. Progress
 
@@ -245,4 +248,5 @@ smarthommy/
 - [x] Phase 1 (backend): Tuya plugin: signed OpenAPI client, device import with specs, light/plug/switch/curtain/thermostat/sensor mapping, commands, polling + confirm-after-command
 - [x] Phase 1: Tuya instant updates through the message service (AES-GCM/ECB, auto-reconnect, 15-minute safety poll, polling fallback)
 - [x] Phase 1: Android app: sign-in (refresh token encrypted with the Android Keystore), Home dashboard with room filter and live summary, capability-driven device screen (power, brightness, white/colour, thermostat dial, position, sensors, rename/room/favourite), Integrations list + connect form generated from each integration's JSON Schema, Settings, WebSocket live updates while the app is open, optimistic commands, unit + screenshot tests, CI debug APK
-- [ ] Next: rooms editor, scenes and automations (phase 3), offline cache, widgets / Quick Settings tiles, push notifications
+- [x] Phase 3 (first part): scenes and automations: engine (time, sunrise/sunset, device-state triggers; state, time-window, day and sun conditions; device, scene and delay actions), run history, home time zone + location; Android Automations tab (automations and scenes, on/off, one-tap scenes) with scene and automation editors, location and time zone in Settings
+- [ ] Next: Google voice control (phase 2, voice first), then rooms editor, push notifications and geofence triggers, offline cache, widgets / Quick Settings tiles

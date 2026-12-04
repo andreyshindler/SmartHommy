@@ -36,4 +36,50 @@ object TestData {
       "devices": [${devices.joinToString(",")}],
       "integrations": [{"id": "tuya", "displayName": "Tuya Cloud", "status": "connected"}]
     }"""
+
+    const val SENSOR_JSON = """{
+      "id": "d6", "integrationId": "tuya", "externalId": "bf06", "name": "Hall sensor", "kind": "sensor", "online": true,
+      "capabilities": [
+        {"type": "Sensor", "state": {"kind": "motion", "value": false}},
+        {"type": "Sensor", "state": {"kind": "battery", "value": 80, "unit": "%"}}
+      ]
+    }"""
+
+    /** GET /automations as the backend sends it, one of each trigger type. */
+    const val AUTOMATIONS_JSON = """{"automations": [
+      {"id": "a1", "name": "Porch light at sunset", "enabled": true,
+       "trigger": {"type": "sun", "event": "sunset", "offsetMinutes": -15},
+       "conditions": [], "actions": [{"type": "device", "deviceId": "d1", "command": {"capability": "OnOff", "params": {"on": true}}}],
+       "lastRunAt": "2026-12-03T15:47:00Z", "lastStatus": "ok", "lastError": null,
+       "nextRunAt": "2026-12-04T15:46:00Z", "problems": []},
+      {"id": "a2", "name": "Hall light on motion", "enabled": true,
+       "trigger": {"type": "device", "deviceId": "d6", "attribute": "motion", "op": "eq", "value": true, "forMinutes": 0},
+       "conditions": [{"type": "sun", "is": "down"}, {"type": "time", "after": "22:00", "before": "06:00"}],
+       "actions": [
+         {"type": "device", "deviceId": "d1", "command": {"capability": "Brightness", "params": {"brightness": 30}}},
+         {"type": "delay", "seconds": 300},
+         {"type": "device", "deviceId": "d1", "command": {"capability": "OnOff", "params": {"on": false}}}
+       ],
+       "lastRunAt": "2026-12-04T06:12:00Z", "lastStatus": "error", "lastError": "Desk lamp: device offline",
+       "nextRunAt": null, "problems": []},
+      {"id": "a3", "name": "Wake up", "enabled": false,
+       "trigger": {"type": "time", "at": "07:00", "days": [1, 2, 3, 4, 5]},
+       "conditions": [{"type": "days", "days": [1, 2]}, {"type": "state", "deviceId": "d2", "attribute": "ambient", "op": "lt", "value": 18}],
+       "actions": [{"type": "scene", "sceneId": "s1"}],
+       "lastRunAt": null, "lastStatus": null, "lastError": null, "nextRunAt": null,
+       "problems": ["Set your home location in Settings to use sunrise and sunset."]}
+    ]}"""
+
+    const val SCENES_JSON = """{"scenes": [
+      {"id": "s1", "name": "Good morning", "icon": "sun", "sortOrder": 0, "actions": [
+        {"deviceId": "d3", "command": {"capability": "OpenClose", "params": {"percent": 100}}},
+        {"deviceId": "d2", "command": {"capability": "Thermostat", "params": {"mode": "heat", "target": 21}}}
+      ]},
+      {"id": "s2", "name": "Movie night", "icon": "film", "sortOrder": 1, "actions": [
+        {"deviceId": "d1", "command": {"capability": "Brightness", "params": {"brightness": 20}}},
+        {"deviceId": "d3", "command": {"capability": "OpenClose", "params": {"percent": 0}}}
+      ]}
+    ]}"""
+
+    const val SETTINGS_JSON = """{"timeZone": "Europe/London", "latitude": 51.5072, "longitude": -0.1276}"""
 }

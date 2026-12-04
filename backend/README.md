@@ -99,7 +99,13 @@ Access tokens last 15 minutes. Refresh tokens last 30 days, can be used once, an
 | `POST /api/v1/integrations/:id/connect` | connect, or update credentials |
 | `POST /api/v1/integrations/:id/sync` | re-import devices now |
 | `DELETE /api/v1/integrations/:id` | disconnect and remove its devices |
-| `GET /api/v1/ws` (WebSocket) | live events: `device.state`, `device.added`, `device.updated`, `device.removed`, `integration.status` |
+| `GET/POST /api/v1/scenes`, `PATCH/DELETE /api/v1/scenes/:id` | scenes: a name, an optional icon and device commands (see below). A scene used by an automation can't be deleted |
+| `POST /api/v1/scenes/:id/run` | run it now → `{sceneId, ok, results: [{deviceId, ok, error?}]}` |
+| `GET/POST /api/v1/automations`, `GET/PATCH/DELETE /api/v1/automations/:id` | automations, each with its `nextRunAt` and any `problems` (e.g. no home location for a sunset trigger) |
+| `POST /api/v1/automations/:id/run` | run its actions now, without waiting for the trigger → the run |
+| `GET /api/v1/automations/:id/runs` | the last 50 runs, newest first, with each step's result |
+| `GET/PATCH /api/v1/settings` `{timeZone?, latitude?, longitude?}` | home time zone (schedules) and location (sunrise/sunset). Defaults to the `TZ` environment variable, then the server's zone |
+| `GET /api/v1/ws` (WebSocket) | live events: `device.state`, `device.added`, `device.updated`, `device.removed`, `integration.status`, `scene.ran`, `automation.ran` |
 
 Commands per capability:
 
@@ -110,7 +116,46 @@ Commands per capability:
 {"capability":"ColorRgb","params":{"hex":"#FF7A59"}}
 {"capability":"Thermostat","params":{"target":21.5,"mode":"heat"|"off"}}
 {"capability":"OpenClose","params":{"percent":0-100}}   // or {"action":"open"|"close"|"stop"}
+{"capability":"Lock","params":{"locked":true}}
 ```
+
+## Scenes and automations
+
+A scene sets several devices at once. Different devices change in parallel; several commands for the same device run in order:
+
+```json
+{"name": "Movie night", "icon": "film", "actions": [
+  {"deviceId": "<uuid>", "command": {"capability": "Brightness", "params": {"brightness": 20}}},
+  {"deviceId": "<uuid>", "command": {"capability": "OpenClose", "params": {"percent": 0}}}
+]}
+```
+
+An automation has one trigger, optional conditions (all must hold) and actions that run in order:
+
+```jsonc
+{
+  "name": "Hall light at night",
+  "enabled": true,
+  "trigger": {"type": "device", "deviceId": "<uuid>", "attribute": "motion", "op": "eq", "value": true, "forMinutes": 0},
+  //  or {"type": "time", "at": "07:00", "days": [1,2,3,4,5]}            days: 0 = Sunday … 6 = Saturday; omit for every day
+  //  or {"type": "sun", "event": "sunset", "offsetMinutes": -15, "days": [...]}
+  "conditions": [
+    {"type": "sun", "is": "down"},
+    {"type": "time", "after": "22:00", "before": "06:00"}           // wraps past midnight
+    //  {"type": "days", "days": [0,6]}
+    //  {"type": "state", "deviceId": "<uuid>", "attribute": "ambient", "op": "lt", "value": 18}
+  ],
+  "actions": [
+    {"type": "device", "deviceId": "<uuid>", "command": {"capability": "Brightness", "params": {"brightness": 30}}},
+    {"type": "delay", "seconds": 300},
+    {"type": "scene", "sceneId": "<uuid>"}
+  ]
+}
+```
+
+Attributes for device triggers and state conditions: `on`, `brightness`, `kelvin`, `position`, `locked`, `mode`, `target`, `ambient`, `online`, and the sensor kinds `temperature` (falls back to a thermostat's `ambient`), `humidity`, `pm25`, `power`, `motion`, `contact`, `battery`. `op` is `eq`, `ne`, `gt` or `lt`.
+
+A device trigger fires when the device changes *into* the matching state (with `forMinutes`, once it has stayed there that long), not on every report while it matches. Sunrise and sunset need the home location (`PATCH /settings`). An automation that has run 20 times in the last 10 minutes is skipped (and the skip logged once) until older runs age out, so one whose actions trigger it again can't loop.
 
 ## Adding an integration
 

@@ -13,6 +13,11 @@ Kotlin + Jetpack Compose app for the SmartHommy server. It talks to the server's
     <td><img src="../docs/screenshots/connect-tuya.png" width="200" alt="Connect Tuya form"></td>
     <td><img src="../docs/screenshots/login.png" width="200" alt="Sign in"></td>
   </tr>
+  <tr>
+    <td><img src="../docs/screenshots/automations.png" width="200" alt="Automations"></td>
+    <td><img src="../docs/screenshots/automation-editor.png" width="200" alt="Automation editor"></td>
+    <td><img src="../docs/screenshots/scenes.png" width="200" alt="Scenes"></td>
+  </tr>
 </table>
 
 More in [docs/screenshots](../docs/screenshots). They're rendered from the real screens with sample data by `./gradlew :app:recordRoborazziDebug`, and CI uploads a fresh set on every run.
@@ -37,10 +42,11 @@ For a server on your computer during development: debug builds allow plain `http
 |---|---|
 | Home | Greeting, live connection badge, inside temperature / humidity / power now, room filter, device tiles with quick on/off |
 | Device | Controls generated from the device's capabilities: power, brightness pill, white presets + slider, colours, thermostat dial and modes, blinds position, lock state, sensor readings. The menu renames the device, picks or creates its room, and marks favourites |
+| Automations | Automations with their WHEN / THEN, last and next run, problems and an on/off switch; scenes as tiles you tap to run. The automation editor picks a trigger (time and days, sunrise/sunset with an offset, or a device state held for some minutes), optional conditions (time window, days, dark/light, device state) and steps (control a device, run a scene, wait), and shows recent runs. The scene editor picks devices and what each should do |
 | Integrations | Connected integrations with status, device count, last sync and instant-update state, plus Sync / Settings / Remove. The connect form is generated from the JSON Schema each integration publishes, so a new backend integration shows up here without an app update |
-| Settings | Server, account, live-update status, sign out, version |
+| Settings | Home time zone and location (for schedules and sunrise/sunset; search a town or type coordinates), server, account, live-update status, sign out, version |
 
-Changes show up immediately: commands are applied optimistically and confirmed (or rolled back with a message) by the server's reply. While the app is open, a WebSocket streams device and integration changes. It disconnects in the background and catches up with a refresh when it reconnects.
+Changes show up immediately: commands are applied optimistically and confirmed (or rolled back with a message) by the server's reply. While the app is open, a WebSocket streams device, integration and automation-run changes. It disconnects in the background and catches up with a refresh when it reconnects.
 
 ## Develop
 

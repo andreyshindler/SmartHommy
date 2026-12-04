@@ -37,6 +37,9 @@ import androidx.navigation.compose.rememberNavController
 import com.smarthommy.app.data.session.SessionState
 import com.smarthommy.app.ui.HomeViewModel
 import com.smarthommy.app.ui.appContainer
+import com.smarthommy.app.ui.automations.AutomationEditorRoute
+import com.smarthommy.app.ui.automations.AutomationsRoute
+import com.smarthommy.app.ui.automations.SceneEditorRoute
 import com.smarthommy.app.ui.containerViewModel
 import com.smarthommy.app.ui.device.DeviceRoute
 import com.smarthommy.app.ui.home.HomeRoute
@@ -72,11 +75,18 @@ class MainActivity : ComponentActivity() {
 
 private object Routes {
     const val HOME = "home"
+    const val AUTOMATIONS = "automations"
     const val INTEGRATIONS = "integrations"
     const val SETTINGS = "settings"
     const val DEVICE = "device/{id}"
     const val CONNECT = "connect/{id}"
+    const val AUTOMATION = "automation/{id}"
+    const val SCENE = "scene/{id}"
+    private const val NEW = "new"
     fun device(id: String) = "device/$id"
+    fun automation(id: String?) = "automation/${id ?: NEW}"
+    fun scene(id: String?) = "scene/${id ?: NEW}"
+    fun idOrNew(id: String?) = id?.takeIf { it != NEW }
     fun connect(id: String) = "connect/$id"
 }
 
@@ -84,6 +94,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val tabs = listOf(
     Tab(Routes.HOME, "Home", AppIcons.Home),
+    Tab(Routes.AUTOMATIONS, "Automations", AppIcons.Bolt),
     Tab(Routes.INTEGRATIONS, "Integrations", AppIcons.Plug),
     Tab(Routes.SETTINGS, "Settings", AppIcons.Settings),
 )
@@ -143,7 +154,28 @@ private fun SignedInApp() {
             composable(Routes.INTEGRATIONS) {
                 IntegrationsRoute(onConnect = { nav.navigate(Routes.connect(it)) }, onMessage = { snackbar.showSnackbar(it) })
             }
-            composable(Routes.SETTINGS) { SettingsRoute() }
+            composable(Routes.AUTOMATIONS) {
+                AutomationsRoute(
+                    onOpenAutomation = { nav.navigate(Routes.automation(it)) },
+                    onOpenScene = { nav.navigate(Routes.scene(it)) },
+                    onMessage = { snackbar.showSnackbar(it) },
+                )
+            }
+            composable(Routes.AUTOMATION) { e ->
+                AutomationEditorRoute(
+                    automationId = Routes.idOrNew(e.arguments?.getString("id")),
+                    onDone = { nav.popBackStack() },
+                    onMessage = { snackbar.showSnackbar(it) },
+                )
+            }
+            composable(Routes.SCENE) { e ->
+                SceneEditorRoute(
+                    sceneId = Routes.idOrNew(e.arguments?.getString("id")),
+                    onDone = { nav.popBackStack() },
+                    onMessage = { snackbar.showSnackbar(it) },
+                )
+            }
+            composable(Routes.SETTINGS) { SettingsRoute(onMessage = { snackbar.showSnackbar(it) }) }
             composable(Routes.DEVICE) { e ->
                 DeviceRoute(deviceId = e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
             }

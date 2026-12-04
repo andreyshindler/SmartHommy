@@ -2,7 +2,17 @@ package com.smarthommy.app.data.network
 
 import com.smarthommy.app.data.model.ApiError
 import com.smarthommy.app.data.model.AppJson
+import com.smarthommy.app.data.model.Automation
+import com.smarthommy.app.data.model.AutomationInput
+import com.smarthommy.app.data.model.AutomationRun
+import com.smarthommy.app.data.model.AutomationRunsResponse
+import com.smarthommy.app.data.model.AutomationsResponse
 import com.smarthommy.app.data.model.AvailableIntegrationsResponse
+import com.smarthommy.app.data.model.HomeSettings
+import com.smarthommy.app.data.model.Scene
+import com.smarthommy.app.data.model.SceneInput
+import com.smarthommy.app.data.model.SceneRunResult
+import com.smarthommy.app.data.model.ScenesResponse
 import com.smarthommy.app.data.model.Device
 import com.smarthommy.app.data.model.HomeResponse
 import com.smarthommy.app.data.model.IntegrationInfo
@@ -54,6 +64,37 @@ interface ApiService {
     @POST("integrations/{id}/sync") suspend fun sync(@Path("id") id: String): IntegrationInfo
 
     @DELETE("integrations/{id}") suspend fun disconnect(@Path("id") id: String): retrofit2.Response<Unit>
+
+    @GET("scenes") suspend fun scenes(): ScenesResponse
+
+    @POST("scenes") suspend fun createScene(@Body body: SceneInput): Scene
+
+    @PATCH("scenes/{id}") suspend fun updateScene(@Path("id") id: String, @Body body: SceneInput): Scene
+
+    @DELETE("scenes/{id}") suspend fun deleteScene(@Path("id") id: String): retrofit2.Response<Unit>
+
+    @POST("scenes/{id}/run") suspend fun runScene(@Path("id") id: String): SceneRunResult
+
+    @GET("automations") suspend fun automations(): AutomationsResponse
+
+    @GET("automations/{id}") suspend fun automation(@Path("id") id: String): Automation
+
+    @POST("automations") suspend fun createAutomation(@Body body: AutomationInput): Automation
+
+    @PATCH("automations/{id}") suspend fun updateAutomation(@Path("id") id: String, @Body body: AutomationInput): Automation
+
+    /** Partial update, e.g. `{"enabled": false}`. */
+    @PATCH("automations/{id}") suspend fun patchAutomation(@Path("id") id: String, @Body body: JsonObject): Automation
+
+    @DELETE("automations/{id}") suspend fun deleteAutomation(@Path("id") id: String): retrofit2.Response<Unit>
+
+    @POST("automations/{id}/run") suspend fun runAutomation(@Path("id") id: String): AutomationRun
+
+    @GET("automations/{id}/runs") suspend fun automationRuns(@Path("id") id: String): AutomationRunsResponse
+
+    @GET("settings") suspend fun settings(): HomeSettings
+
+    @PATCH("settings") suspend fun updateSettings(@Body body: JsonObject): HomeSettings
 }
 
 /** Authenticated HTTP client + Retrofit service for one server. */

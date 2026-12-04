@@ -6,16 +6,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.smarthommy.app.data.AutomationsState
 import com.smarthommy.app.data.HomeState
 import com.smarthommy.app.data.IntegrationsState
 import com.smarthommy.app.data.TestData
 import com.smarthommy.app.data.model.AppJson
+import com.smarthommy.app.data.model.AutomationsResponse
 import com.smarthommy.app.data.model.AvailableIntegration
+import com.smarthommy.app.data.model.HomeSettings
+import com.smarthommy.app.data.model.ScenesResponse
 import com.smarthommy.app.data.model.Device
 import com.smarthommy.app.data.model.IntegrationHealth
 import com.smarthommy.app.data.model.IntegrationInfo
 import com.smarthommy.app.data.model.Room
 import com.smarthommy.app.data.network.LiveStatus
+import com.smarthommy.app.ui.automations.AutomationDraft
+import com.smarthommy.app.ui.automations.AutomationEditorScreen
+import com.smarthommy.app.ui.automations.AutomationsScreen
+import com.smarthommy.app.ui.automations.AutomationsTab
+import com.smarthommy.app.ui.automations.EditorUi
+import com.smarthommy.app.ui.automations.SceneDraft
+import com.smarthommy.app.ui.automations.SceneEditorScreen
 import com.smarthommy.app.ui.device.DeviceScreen
 import com.smarthommy.app.ui.home.HomeScreen
 import com.smarthommy.app.ui.integrations.ConnectScreen
@@ -37,6 +48,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * Renders each screen with sample data. Plain `testDebugUnitTest` only checks they compose;
@@ -151,6 +163,55 @@ class ScreenshotTest {
 
     @Test
     fun settings() = capture("settings") {
-        SettingsScreen("https://home.example.com", "me", LiveStatus.Live, "0.1.0", {})
+        SettingsScreen(
+            "https://home.example.com", "me", LiveStatus.Live, "0.1.0",
+            home = AppJson.decodeFromString<HomeSettings>(TestData.SETTINGS_JSON),
+            onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
+        )
+    }
+
+    private val automationDevices = devices + device(TestData.SENSOR_JSON)
+    private val automations = AppJson.decodeFromString<AutomationsResponse>(TestData.AUTOMATIONS_JSON).automations
+    private val scenes = AppJson.decodeFromString<ScenesResponse>(TestData.SCENES_JSON).scenes
+    private val automationsState = AutomationsState(
+        loading = false, loaded = true, automations = automations, scenes = scenes,
+        settings = AppJson.decodeFromString<HomeSettings>(TestData.SETTINGS_JSON),
+    )
+    private val now = Instant.parse("2026-12-04T12:00:00Z")
+    private val london = ZoneId.of("Europe/London")
+
+    @Test
+    fun automations() = capture("automations") {
+        AutomationsScreen(
+            automationsState, automationDevices, AutomationsTab.Automations, {}, false, {}, {}, { _, _ -> }, {}, {},
+            now = now, zone = london,
+        )
+    }
+
+    @Test
+    fun scenes() = capture("scenes") {
+        AutomationsScreen(
+            automationsState.copy(running = setOf("s2")), automationDevices, AutomationsTab.Scenes, {}, false, {}, {}, { _, _ -> }, {}, {},
+            now = now, zone = london,
+        )
+    }
+
+    @Test
+    fun automationEditor() = capture("automation-editor") {
+        val a = automations[1]
+        AutomationEditorScreen(
+            ui = EditorUi(AutomationDraft(a.name, a.enabled, a.trigger, a.conditions, a.actions), isNew = false),
+            devices = automationDevices, scenes = scenes, settings = automationsState.settings, runs = emptyList(), running = false,
+            onEdit = {}, onSave = {}, onDelete = {}, onRun = {}, onBack = {}, now = now, zone = london,
+        )
+    }
+
+    @Test
+    fun sceneEditor() = capture("scene-editor") {
+        val s = scenes[1]
+        SceneEditorScreen(
+            EditorUi(SceneDraft(s.name, s.icon ?: "sparkle", s.actions), isNew = false),
+            automationDevices, onEdit = {}, onSave = {}, onDelete = {}, onRun = {}, onBack = {},
+        )
     }
 }

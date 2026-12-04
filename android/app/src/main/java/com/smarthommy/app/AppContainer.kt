@@ -1,6 +1,7 @@
 package com.smarthommy.app
 
 import android.content.Context
+import com.smarthommy.app.data.AutomationsRepository
 import com.smarthommy.app.data.HomeRepository
 import com.smarthommy.app.data.IntegrationsRepository
 import com.smarthommy.app.data.network.ApiClient
@@ -46,6 +47,7 @@ class AppContainer(context: Context) {
 
     val home = HomeRepository(::api)
     val integrations = IntegrationsRepository(::api, home)
+    val automations = AutomationsRepository(::api)
 
     val live: LiveUpdates by lazy {
         LiveUpdates(
@@ -54,6 +56,8 @@ class AppContainer(context: Context) {
             scope = scope,
             onEvent = { event ->
                 home.handleEvent(event)
+                // The next run time moves on after a run: re-read it.
+                automations.handleEvent(event)?.let { id -> scope.launch { automations.refreshAutomation(id) } }
                 if (event["type"]?.jsonPrimitive?.content == "integration.status") {
                     val id = event["integrationId"]?.jsonPrimitive?.content
                     val status = event["status"]?.jsonPrimitive?.content
@@ -62,7 +66,12 @@ class AppContainer(context: Context) {
                     }
                 }
             },
-            onConnected = { scope.launch { home.refresh() } },
+            onConnected = {
+                scope.launch {
+                    home.refresh()
+                    if (automations.state.value.loaded) automations.refresh()
+                }
+            },
         )
     }
 }

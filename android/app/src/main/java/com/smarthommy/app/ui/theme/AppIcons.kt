@@ -43,6 +43,27 @@ object AppIcons {
     val Sync by lazy { icon("sync", "M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5") }
     val Star by lazy { icon("star", "M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z") }
     val Eye by lazy { icon("eye", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6") }
+    val Edit by lazy { icon("edit", "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4") }
+    val Trash by lazy { icon("trash", "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3") }
+    val Play by lazy { icon("play", "M7 4l13 8-13 8z") }
+    val Clock by lazy { icon("clock", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", "M12 7v5l3 2") }
+    val Close by lazy { icon("close", "M6 6l12 12M18 6L6 18") }
+
+    // Scenes
+    val Sun by lazy {
+        icon("sun", "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8", "M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4")
+    }
+    val Moon by lazy { icon("moon", "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z") }
+    val Film by lazy { icon("film", "M3 5h18v14H3zM7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4") }
+    val Door by lazy { icon("door", "M5 21V3h11v18M16 21h3M12 12h.01M3 21h2") }
+    val Sparkle by lazy { icon("sparkle", "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z") }
+
+    /** Icons a scene can have, by the name stored on the server. */
+    val sceneIcons: List<Pair<String, ImageVector>> by lazy {
+        listOf("sparkle" to Sparkle, "sun" to Sun, "moon" to Moon, "film" to Film, "door" to Door, "bulb" to Bulb, "home" to Home)
+    }
+
+    fun forScene(name: String?): ImageVector = sceneIcons.firstOrNull { it.first == name }?.second ?: Sparkle
 
     // Device kinds
     val Bulb by lazy { icon("bulb", "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z") }
