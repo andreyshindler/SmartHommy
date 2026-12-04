@@ -47,11 +47,6 @@ kotlin {
     jvmToolchain(21)
 }
 
-roborazzi {
-    // `./gradlew :app:recordRoborazziDebug` writes the screen captures here.
-    outputDir.set(layout.projectDirectory.dir("../../docs/screenshots"))
-}
-
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

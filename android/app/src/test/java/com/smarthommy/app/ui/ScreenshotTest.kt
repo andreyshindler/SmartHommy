@@ -40,7 +40,7 @@ import java.time.LocalDateTime
 
 /**
  * Renders each screen with sample data. Plain `testDebugUnitTest` only checks they compose;
- * `recordRoborazziDebug` also saves the images to docs/screenshots.
+ * `recordRoborazziDebug` also saves the images to docs/screenshots (paths are relative to android/app).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -69,7 +69,7 @@ class ScreenshotTest {
           "pollIntervalSeconds":{"type":"integer","title":"Refresh interval when instant updates are off or unavailable (seconds)","minimum":10,"maximum":3600,"default":60}}}""",
     ).jsonObject
 
-    private fun capture(name: String, content: @Composable () -> Unit) = captureRoboImage("$name.png") {
+    private fun capture(name: String, content: @Composable () -> Unit) = captureRoboImage("../../docs/screenshots/$name.png") {
         SmartHommyTheme {
             Box(Modifier.fillMaxSize().background(Palette.Ground)) { content() }
         }
