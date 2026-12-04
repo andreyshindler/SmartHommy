@@ -112,6 +112,20 @@ describe('scenes', () => {
     expect((await api('GET', '/scenes')).body.scenes).toHaveLength(1);
   });
 
+  it('sends commands for one device in order', async () => {
+    const scene = await api('POST', '/scenes', {
+      name: 'Reading',
+      actions: [
+        on(id.lamp!),
+        { deviceId: id.lamp, command: { capability: 'Brightness', params: { brightness: 80 } } },
+        on(id.hall!, false),
+      ],
+    });
+    expect((await api('POST', `/scenes/${scene.body.id}/run`)).body.ok).toBe(true);
+    const lampCommands = sent().filter((c) => c.startsWith('lamp'));
+    expect(lampCommands).toEqual(['lamp:{"on":true}', 'lamp:{"brightness":80}']);
+  });
+
   it("can't be deleted while an automation uses it", async () => {
     const scene = await api('POST', '/scenes', { name: 'Night', actions: [on(id.hall!, false)] });
     await create({ name: 'Bedtime', trigger: { type: 'time', at: '23:00' }, actions: [{ type: 'scene', sceneId: scene.body.id }] });

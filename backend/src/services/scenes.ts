@@ -84,14 +84,27 @@ export class SceneService {
     await this.db.query('DELETE FROM scenes WHERE id = $1', [id]);
   }
 
-  /** Send every command at once; one failing device doesn't stop the others. */
+  /**
+   * Devices change in parallel; several commands for one device (on, then 30%, then warm white)
+   * go in order. One failing device doesn't stop the others.
+   */
   async run(id: string): Promise<SceneRunResult> {
     const scene = await this.get(id);
-    const settled = await Promise.allSettled(scene.actions.map((a) => this.devices.execute(a.deviceId, a.command)));
-    const results = settled.map((s, i): ActionResult => {
-      const deviceId = scene.actions[i]!.deviceId;
-      return s.status === 'fulfilled' ? { deviceId, ok: true } : { deviceId, ok: false, error: errorMessage(s.reason) };
-    });
+    const results: ActionResult[] = scene.actions.map((a) => ({ deviceId: a.deviceId, ok: true }));
+    const byDevice = new Map<string, number[]>();
+    scene.actions.forEach((a, i) => byDevice.set(a.deviceId, [...(byDevice.get(a.deviceId) ?? []), i]));
+    await Promise.all(
+      [...byDevice.values()].map(async (indexes) => {
+        for (const i of indexes) {
+          const a = scene.actions[i]!;
+          try {
+            await this.devices.execute(a.deviceId, a.command);
+          } catch (err) {
+            results[i] = { deviceId: a.deviceId, ok: false, error: errorMessage(err) };
+          }
+        }
+      }),
+    );
     const result = { sceneId: id, ok: results.every((r) => r.ok), results };
     this.bus.publish({ type: 'scene.ran', ...result });
     return result;
