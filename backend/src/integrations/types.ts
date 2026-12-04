@@ -38,6 +38,8 @@ export interface DeviceRef {
 export interface IntegrationHealth {
   ok: boolean;
   message?: string;
+  /** Integration-specific status shown in the app, e.g. whether instant updates are connected. */
+  details?: Record<string, unknown>;
 }
 
 /** A running integration instance. */

@@ -15,7 +15,11 @@ function setup() {
     getDeviceMeta: async (id) => metas.get(id),
     requestSync: vi.fn(),
   };
-  const integration = new TuyaIntegration({ ...creds, region: 'eu', pollIntervalSeconds: 60 }, ctx, cloud.fetch);
+  const integration = new TuyaIntegration(
+    { ...creds, region: 'eu', pollIntervalSeconds: 60, realtime: false, messageEnvironment: 'production' },
+    ctx,
+    { fetch: cloud.fetch },
+  );
   return { cloud, ctx, integration, metas };
 }
 
@@ -43,15 +47,15 @@ describe('TuyaIntegration', () => {
       online: true,
     });
     expect(ctx.requestSync).toHaveBeenCalledTimes(1); // th1 is not known yet
-    expect(await integration.health()).toEqual({ ok: true });
+    expect(await integration.health()).toMatchObject({ ok: true, details: { realtime: 'disabled' } });
   });
 
   it('reports poll failures through health()', async () => {
     const { integration } = setup();
     const broken = new TuyaIntegration(
-      { ...creds, region: 'eu', pollIntervalSeconds: 60 },
+      { ...creds, region: 'eu', pollIntervalSeconds: 60, realtime: false, messageEnvironment: 'production' },
       { log: pino({ level: 'silent' }), reportState: async () => {}, getDeviceMeta: async () => undefined, requestSync: () => {} },
-      async () => new Response('oops', { status: 503 }),
+      { fetch: async () => new Response('oops', { status: 503 }) },
     );
     await broken.pollOnce();
     expect((await broken.health()).ok).toBe(false);
@@ -63,6 +67,7 @@ describe('TuyaIntegration', () => {
     try {
       const { integration, ctx, metas, cloud } = setup();
       for (const d of await integration.discover()) metas.set(d.externalId, d.meta!);
+      await integration.start();
       await integration.execute(
         { externalId: 'plug1', meta: metas.get('plug1')!, capabilities: [] },
         { capability: 'OnOff', params: { on: true } },

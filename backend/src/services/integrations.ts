@@ -2,7 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from '../db/db.js';
 import type { SecretBox } from '../core/crypto.js';
 import type { EventBus, IntegrationStatus } from '../core/events.js';
-import type { Integration, IntegrationContext, IntegrationDefinition } from '../integrations/types.js';
+import type { Integration, IntegrationContext, IntegrationDefinition, IntegrationHealth } from '../integrations/types.js';
 import { BadRequestError, NotFoundError, type DeviceService } from './devices.js';
 
 interface IntegrationRow {
@@ -20,6 +20,8 @@ export interface IntegrationInfo {
   error: string | null;
   deviceCount: number;
   lastSyncAt: string | null;
+  /** Live status from the running integration (null when not running). */
+  health: IntegrationHealth | null;
   /** Config with secret fields masked. */
   config: Record<string, unknown>;
 }
@@ -58,7 +60,7 @@ export class IntegrationManager {
   async list(): Promise<IntegrationInfo[]> {
     const rows = await this.db.query<IntegrationRow>('SELECT * FROM integrations ORDER BY id');
     const counts = await this.devices.countByIntegration();
-    return rows.map((r) => this.toInfo(r, counts[r.id] ?? 0));
+    return Promise.all(rows.map((r) => this.toInfo(r, counts[r.id] ?? 0)));
   }
 
   /** Start every stored integration. Failures are recorded, never fatal. */
@@ -169,7 +171,7 @@ export class IntegrationManager {
     this.bus.publish({ type: 'integration.status', integrationId: id, status, error });
   }
 
-  private toInfo(row: IntegrationRow, deviceCount: number): IntegrationInfo {
+  private async toInfo(row: IntegrationRow, deviceCount: number): Promise<IntegrationInfo> {
     const def = this.defs.get(row.id);
     let config: Record<string, unknown> = {};
     try {
@@ -185,6 +187,7 @@ export class IntegrationManager {
       error: row.error,
       deviceCount,
       lastSyncAt: row.last_sync_at ? new Date(row.last_sync_at).toISOString() : null,
+      health: (await this.running.get(row.id)?.health().catch(() => null)) ?? null,
       config,
     };
   }

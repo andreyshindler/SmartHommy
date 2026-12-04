@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { Db } from '../db/db.js';
 import type { EventBus } from '../core/events.js';
 import { applyCommand, type Capability, type Command, type Device, type DeviceKind, type Room } from '../core/model.js';
@@ -139,7 +140,8 @@ export class DeviceService {
     if (!row) return;
     const capabilities = patch.capabilities ?? row.capabilities;
     const online = patch.online ?? row.online;
-    if (JSON.stringify(capabilities) === JSON.stringify(row.capabilities) && online === row.online) return;
+    // Compare structurally: Postgres jsonb does not preserve object key order.
+    if (isDeepStrictEqual(capabilities, row.capabilities) && online === row.online) return;
     await this.saveState(row, capabilities, online);
   }
 

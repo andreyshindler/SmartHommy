@@ -18,15 +18,32 @@ import {
   type TuyaSpecResponse,
   type TuyaStatus,
 } from './mapping.js';
+import { mqTopicUrl, TUYA_MQ_ENDPOINTS, TuyaRealtime, type RealtimeState, type TuyaMqEvent } from './realtime.js';
 
 export const tuyaConfigSchema = z.object({
   accessId: z.string().min(1),
   accessSecret: z.string().min(1),
   region: z.enum(Object.keys(TUYA_REGIONS) as [TuyaRegion, ...TuyaRegion[]]),
-  /** Seconds between state polls. Each poll costs one API call per 100 devices. */
+  /** Seconds between state polls while instant updates are unavailable. One API call per 100 devices. */
   pollIntervalSeconds: z.number().int().min(10).max(3600).default(60),
+  /** Receive changes instantly through Tuya's message service. */
+  realtime: z.boolean().default(true),
+  /** Which message-service channel the cloud project publishes to. */
+  messageEnvironment: z.enum(['production', 'test']).default('production'),
 });
 export type TuyaConfig = z.infer<typeof tuyaConfigSchema>;
+
+/** While instant updates work, still reconcile at this interval to catch anything missed. */
+export const SAFETY_POLL_SECONDS = 900;
+/** At most one automatic re-sync per this many ms (devices added/renamed/removed in Smart Life). */
+const SYNC_DEBOUNCE_MS = 30_000;
+
+export interface TuyaDeps {
+  fetch?: typeof fetch;
+  /** Override the message-service WebSocket base URL (tests). */
+  mqEndpoint?: string;
+  realtimeBackoffMs?: { min: number; max: number };
+}
 
 /** Device record as returned by GET /v1.0/iot-01/associated-users/devices. */
 interface TuyaDevice {
@@ -50,33 +67,49 @@ function statusMap(list: { code: string; value: unknown }[] | undefined): TuyaSt
 
 export class TuyaIntegration implements Integration {
   private readonly client: TuyaClient;
+  private readonly realtime: TuyaRealtime | null;
   private pollTimer: NodeJS.Timeout | null = null;
   private refreshTimers = new Map<string, NodeJS.Timeout>();
-  /** Last raw DP status per device, needed to translate some commands. */
+  /** Last raw DP status per device; messages carry only changed DPs, so they are merged into this. */
   private readonly statusCache = new Map<string, TuyaStatus>();
   private lastError: string | null = null;
-  private stopped = false;
+  private stopped = true;
+  private lastSyncRequest = 0;
 
   constructor(
     private readonly config: TuyaConfig,
     private readonly ctx: IntegrationContext,
-    fetchFn?: typeof fetch,
+    deps: TuyaDeps = {},
   ) {
     this.client = new TuyaClient({
       accessId: config.accessId,
       accessSecret: config.accessSecret,
       region: config.region,
-      fetch: fetchFn,
+      fetch: deps.fetch,
     });
+    this.realtime = config.realtime
+      ? new TuyaRealtime({
+          url: mqTopicUrl(deps.mqEndpoint ?? TUYA_MQ_ENDPOINTS[config.region], config.accessId, config.messageEnvironment),
+          accessId: config.accessId,
+          accessSecret: config.accessSecret,
+          log: ctx.log,
+          onEvent: (e) => this.handleEvent(e),
+          onStateChange: (s) => this.onRealtimeState(s),
+          minBackoffMs: deps.realtimeBackoffMs?.min,
+          maxBackoffMs: deps.realtimeBackoffMs?.max,
+        })
+      : null;
   }
 
   async start(): Promise<void> {
     this.stopped = false;
-    this.schedulePoll(this.config.pollIntervalSeconds * 1000);
+    this.realtime?.start();
+    this.schedulePoll(this.pollIntervalMs());
   }
 
   async stop(): Promise<void> {
     this.stopped = true;
+    this.realtime?.stop();
     if (this.pollTimer) clearTimeout(this.pollTimer);
     this.pollTimer = null;
     for (const t of this.refreshTimers.values()) clearTimeout(t);
@@ -84,7 +117,23 @@ export class TuyaIntegration implements Integration {
   }
 
   async health(): Promise<IntegrationHealth> {
-    return this.lastError ? { ok: false, message: this.lastError } : { ok: true };
+    const details = {
+      realtime: this.realtimeState(),
+      ...(this.realtime?.lastError && this.realtime.state !== 'connected' ? { realtimeError: this.realtime.lastError } : {}),
+      lastMessageAt: this.realtime?.lastMessageAt?.toISOString() ?? null,
+      pollIntervalSeconds: this.pollIntervalMs() / 1000,
+    };
+    return this.lastError ? { ok: false, message: this.lastError, details } : { ok: true, details };
+  }
+
+  realtimeState(): RealtimeState {
+    return this.realtime?.state ?? 'disabled';
+  }
+
+  /** Poll slowly while instant updates are flowing; normally otherwise. */
+  pollIntervalMs(): number {
+    const base = this.config.pollIntervalSeconds;
+    return (this.realtime?.state === 'connected' ? Math.max(base, SAFETY_POLL_SECONDS) : base) * 1000;
   }
 
   async discover(): Promise<DiscoveredDevice[]> {
@@ -120,15 +169,86 @@ export class TuyaIntegration implements Integration {
     const commands = toTuyaCommands(meta, status, cmd);
     if (commands.length === 0) return;
     await this.client.request('POST', `/v1.0/iot-03/devices/${device.externalId}/commands`, undefined, { commands });
-    // Optimistically update the cache, then confirm the real state shortly after.
     this.statusCache.set(device.externalId, {
       ...status,
       ...Object.fromEntries(commands.map((c) => [c.code, c.value])),
     });
-    this.scheduleRefresh(device.externalId);
+    // With instant updates the device's own report confirms the change; otherwise read it back.
+    if (this.realtime?.state !== 'connected') this.scheduleRefresh(device.externalId);
+  }
+
+  /** One polling round: list devices (status included) and report changes. */
+  async pollOnce(): Promise<void> {
+    try {
+      const devices = await this.listDevices();
+      let unknown = false;
+      for (const d of devices) {
+        const meta = (await this.ctx.getDeviceMeta(d.id)) as TuyaMeta | undefined;
+        if (!meta) {
+          unknown = true;
+          continue;
+        }
+        const status = statusMap(d.status);
+        this.statusCache.set(d.id, status);
+        await this.ctx.reportState(d.id, { capabilities: toCapabilities(meta, status), online: d.online });
+      }
+      if (unknown) this.requestSync(true);
+      this.lastError = null;
+    } catch (err) {
+      this.lastError = err instanceof Error ? err.message : String(err);
+      this.ctx.log.warn({ err }, 'Tuya: poll failed');
+    }
+  }
+
+  /* ---------------------------- instant updates ---------------------------- */
+
+  /** Apply one message-service event. Public for tests. */
+  async handleEvent(event: TuyaMqEvent): Promise<void> {
+    switch (event.kind) {
+      case 'status': {
+        const meta = (await this.ctx.getDeviceMeta(event.devId)) as TuyaMeta | undefined;
+        if (!meta) {
+          this.requestSync();
+          return;
+        }
+        const base = this.statusCache.get(event.devId) ?? (await this.fetchStatus(event.devId));
+        const status = { ...base, ...statusMap(event.status) };
+        this.statusCache.set(event.devId, status);
+        // A device that reports is online.
+        await this.ctx.reportState(event.devId, { capabilities: toCapabilities(meta, status), online: true });
+        return;
+      }
+      case 'online':
+        await this.ctx.reportState(event.devId, { online: event.online });
+        return;
+      case 'devicesChanged':
+        this.requestSync();
+        return;
+      case 'ignored':
+        return;
+    }
+  }
+
+  private onRealtimeState(state: RealtimeState): void {
+    if (this.stopped) return;
+    if (state === 'connected') {
+      // Catch up on anything that changed while disconnected, then poll slowly.
+      void this.pollOnce();
+      this.schedulePoll(this.pollIntervalMs());
+    } else if (state === 'disconnected') {
+      // Fall back to normal polling right away rather than after the long safety interval.
+      this.schedulePoll(this.pollIntervalMs());
+    }
   }
 
   /* ------------------------------ internals ------------------------------ */
+
+  private requestSync(force = false): void {
+    const now = Date.now();
+    if (!force && now - this.lastSyncRequest < SYNC_DEBOUNCE_MS) return;
+    this.lastSyncRequest = now;
+    this.ctx.requestSync();
+  }
 
   private async listDevices(): Promise<TuyaDevice[]> {
     const all: TuyaDevice[] = [];
@@ -175,40 +295,21 @@ export class TuyaIntegration implements Integration {
     );
   }
 
+  /** (Re)schedule the next poll; replaces any pending one. */
   private schedulePoll(delayMs: number): void {
+    if (this.pollTimer) clearTimeout(this.pollTimer);
+    this.pollTimer = null;
     if (this.stopped) return;
     this.pollTimer = setTimeout(async () => {
+      this.pollTimer = null;
       await this.pollOnce();
-      this.schedulePoll(this.config.pollIntervalSeconds * 1000);
+      if (!this.pollTimer) this.schedulePoll(this.pollIntervalMs());
     }, delayMs);
-  }
-
-  /** One polling round: list devices (status included) and report changes. */
-  async pollOnce(): Promise<void> {
-    try {
-      const devices = await this.listDevices();
-      let unknown = false;
-      for (const d of devices) {
-        const meta = (await this.ctx.getDeviceMeta(d.id)) as TuyaMeta | undefined;
-        if (!meta) {
-          unknown = true;
-          continue;
-        }
-        const status = statusMap(d.status);
-        this.statusCache.set(d.id, status);
-        await this.ctx.reportState(d.id, { capabilities: toCapabilities(meta, status), online: d.online });
-      }
-      if (unknown) this.ctx.requestSync();
-      this.lastError = null;
-    } catch (err) {
-      this.lastError = err instanceof Error ? err.message : String(err);
-      this.ctx.log.warn({ err }, 'Tuya: poll failed');
-    }
   }
 }
 
-/** `fetchFn` is injectable so tests can run against a fake Tuya cloud. */
-export const createTuyaDefinition = (fetchFn?: typeof fetch): IntegrationDefinition<TuyaConfig> => ({
+/** `deps` is injectable so tests can run against a fake Tuya cloud and message service. */
+export const createTuyaDefinition = (deps: TuyaDeps = {}): IntegrationDefinition<TuyaConfig> => ({
   id: 'tuya',
   displayName: 'Tuya Cloud',
   description: 'Tuya / Smart Life devices through a Tuya IoT Platform cloud project.',
@@ -226,16 +327,27 @@ export const createTuyaDefinition = (fetchFn?: typeof fetch): IntegrationDefinit
         enum: Object.keys(TUYA_REGIONS),
         default: 'eu',
       },
+      realtime: {
+        type: 'boolean',
+        title: 'Instant updates (needs Message Service enabled in the Tuya project)',
+        default: true,
+      },
       pollIntervalSeconds: {
         type: 'integer',
-        title: 'Refresh interval (seconds)',
+        title: 'Refresh interval when instant updates are off or unavailable (seconds)',
         minimum: 10,
         maximum: 3600,
         default: 60,
       },
+      messageEnvironment: {
+        type: 'string',
+        title: 'Message Service environment',
+        enum: ['production', 'test'],
+        default: 'production',
+      },
     },
   },
-  create: (config, ctx) => new TuyaIntegration(config, ctx, fetchFn),
+  create: (config, ctx) => new TuyaIntegration(config, ctx, deps),
 });
 
 export const tuyaDefinition = createTuyaDefinition();

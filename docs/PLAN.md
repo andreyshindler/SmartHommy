@@ -117,7 +117,7 @@ The **Integrations** screen lists whatever the backend reports through `GET /int
 ### 4.1 Tuya (phase 1)
 - Create a **Cloud project** on the Tuya IoT Platform and link your *Smart Life / Tuya Smart* app account to it. This gives an Access ID, an Access Secret and a data-center region.
 - **Control:** Tuya Cloud OpenAPI (signed HTTPS requests). Device commands are sent as *data points*, for example `switch_led`, `bright_value_v2` or `temp_value_v2`.
-- **Real-time state:** subscribe to Tuya's cloud **message service** (Pulsar-based) so changes made in other apps or by physical switches reach SmartHommy quickly. Poll as a fallback.
+- **Real-time state:** Tuya's cloud **message service** (Pulsar, consumed over its WebSocket API) delivers changes made in other apps or by physical switches instantly. SmartHommy polls every 15 minutes as a safety net, and falls back to normal polling if the connection is down.
 - **Mapping:** a per-category table converts Tuya *category + data points* into canonical capabilities (`dj` light → OnOff/Brightness/ColorTemperature/ColorRgb, `cz` plug → OnOff + power Sensor, and so on).
 - Note: Tuya *local* (LAN) control isn't possible from a VPS because the server isn't on your home network. It could come later through an optional small **home agent** (see section 9).
 
@@ -242,5 +242,5 @@ smarthommy/
 
 - [x] Phase 0: backend foundations: device model, plugin contract, Postgres + migrations, single-user JWT auth with rotating refresh tokens, encrypted integration secrets, REST + WebSocket, Docker Compose + Caddy, CI
 - [x] Phase 1 (backend): Tuya plugin: signed OpenAPI client, device import with specs, light/plug/switch/curtain/thermostat/sensor mapping, commands, polling + confirm-after-command
-- [ ] Phase 1: Tuya push message service, so changes made outside SmartHommy arrive instantly
+- [x] Phase 1: Tuya instant updates through the message service (AES-GCM/ECB, auto-reconnect, 15-minute safety poll, polling fallback)
 - [ ] Phase 1: Android app: login, Home dashboard, device detail screens, live updates

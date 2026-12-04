@@ -7,14 +7,16 @@ import { openDb, type Db } from '../src/db/db.js';
 import { migrate } from '../src/db/migrate.js';
 import { createTuyaDefinition } from '../src/integrations/tuya/index.js';
 import { FakeTuyaCloud, sampleDevices } from './fakeTuyaCloud.js';
+import { FakeTuyaMq, waitFor } from './fakeTuyaMq.js';
 
-const creds = { accessId: 'acc-id', accessSecret: 'acc-secret' };
+const creds = { accessId: 'acc-id', accessSecret: 'secretsecret0123456789abcdefghij' };
 const secretsKey = randomBytes(32).toString('base64');
 const jwtSecret = randomBytes(32).toString('hex');
 
 let db: Db;
 let app: FastifyInstance;
 let cloud: FakeTuyaCloud;
+let mq: FakeTuyaMq;
 let passwordHash: string;
 let auth: { authorization: string };
 let refreshToken: string;
@@ -26,7 +28,7 @@ const makeApp = () =>
     secretsKey,
     adminUsername: 'admin',
     adminPasswordHash: passwordHash,
-    integrations: [createTuyaDefinition(cloud.fetch)],
+    integrations: [createTuyaDefinition({ fetch: cloud.fetch, mqEndpoint: mq.endpoint, realtimeBackoffMs: { min: 20, max: 50 } })],
   });
 
 beforeAll(async () => {
@@ -35,11 +37,14 @@ beforeAll(async () => {
   await migrate(db);
   passwordHash = await hashPassword('correct horse battery');
   cloud = new FakeTuyaCloud({ ...creds, devices: sampleDevices() });
+  mq = new FakeTuyaMq(creds);
+  await mq.start();
   app = await makeApp();
 });
 
 afterAll(async () => {
   await app?.close();
+  await mq?.close();
   await db?.close();
 });
 
@@ -104,10 +109,10 @@ describe('Tuya integration end to end', () => {
     const res = await app.inject({ method: 'POST', url: '/api/v1/integrations/tuya/connect', headers: auth, payload: { ...creds, region: 'eu' } });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ id: 'tuya', status: 'connected', deviceCount: 3 });
-    expect(res.json().config).toMatchObject({ accessId: 'acc-id', accessSecret: '••••••••', region: 'eu', pollIntervalSeconds: 60 });
+    expect(res.json().config).toMatchObject({ accessId: 'acc-id', accessSecret: '••••••••', region: 'eu', pollIntervalSeconds: 60, realtime: true });
 
     const raw = await db.query<{ config_enc: string }>('SELECT config_enc FROM integrations');
-    expect(raw[0]!.config_enc).not.toContain('acc-secret');
+    expect(raw[0]!.config_enc).not.toContain(creds.accessSecret);
 
     const devices = await devicesByExternal();
     expect(devices.bulb1).toMatchObject({ name: 'Ceiling light', kind: 'light', online: true, integrationId: 'tuya' });
@@ -132,11 +137,40 @@ describe('Tuya integration end to end', () => {
     expect(res.json().capabilities).toContainEqual({ type: 'Brightness', state: { brightness: 50 } });
     expect(cloud.commands.at(-1)).toEqual({ deviceId: 'bulb1', commands: [{ code: 'bright_value_v2', value: 505 }] });
 
-    await new Promise((r) => setTimeout(r, 50));
-    const stateEvent = messages.find((m) => m.type === 'device.state');
-    expect(stateEvent.device.id).toBe(bulb1.id);
+    const stateEvent = await waitFor(() => messages.find((m) => m.type === 'device.state' && m.device.id === bulb1.id));
     expect(stateEvent.device.capabilities).toContainEqual({ type: 'Brightness', state: { brightness: 50 } });
     ws.terminate();
+  });
+
+  it('pushes changes made outside SmartHommy instantly (Tuya message service → app WebSocket)', async () => {
+    await waitFor(async () => {
+      const res = await app.inject({ method: 'GET', url: '/api/v1/integrations', headers: auth });
+      return res.json().integrations[0]?.health?.details?.realtime === 'connected';
+    });
+    const { plug1 } = await devicesByExternal();
+    const ws = await app.injectWS('/api/v1/ws', { headers: auth });
+    const messages: any[] = [];
+    ws.on('message', (m) => messages.push(JSON.parse(String(m))));
+
+    // Someone switches the plug on in the Smart Life app; Tuya publishes the change.
+    await mq.publish({ devId: 'plug1', status: [{ code: 'switch_1', value: true, t: Date.now() }] });
+
+    const event = await waitFor(() => messages.find((m) => m.type === 'device.state' && m.device.id === plug1.id));
+    expect(event.device.capabilities).toContainEqual({ type: 'OnOff', state: { on: true } });
+    ws.terminate();
+  });
+
+  it('does not emit events when a poll finds nothing changed', async () => {
+    const events: any[] = [];
+    const off = app.services.bus.subscribe((e) => events.push(e));
+    await app.inject({ method: 'POST', url: '/api/v1/integrations/tuya/sync', headers: auth });
+    const states = () => events.filter((e) => e.type === 'device.state');
+    const afterSync = states().length;
+    const tuyaInstance = (app.services.integrations as any).running.get('tuya');
+    await tuyaInstance.pollOnce();
+    await tuyaInstance.pollOnce();
+    expect(states().length).toBe(afterSync);
+    off();
   });
 
   it('rejects WebSocket connections without a token', async () => {
