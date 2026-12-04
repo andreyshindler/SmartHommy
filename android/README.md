@@ -2,6 +2,21 @@
 
 Kotlin + Jetpack Compose app for the SmartHommy server. It talks to the server's REST API and WebSocket only, never to Tuya or Google directly, so the app needs no changes when integrations are added.
 
+<table>
+  <tr>
+    <td><img src="../docs/screenshots/home.png" width="200" alt="Home dashboard"></td>
+    <td><img src="../docs/screenshots/device-light.png" width="200" alt="Light controls"></td>
+    <td><img src="../docs/screenshots/device-thermostat.png" width="200" alt="Thermostat controls"></td>
+  </tr>
+  <tr>
+    <td><img src="../docs/screenshots/integrations.png" width="200" alt="Integrations"></td>
+    <td><img src="../docs/screenshots/connect-tuya.png" width="200" alt="Connect Tuya form"></td>
+    <td><img src="../docs/screenshots/login.png" width="200" alt="Sign in"></td>
+  </tr>
+</table>
+
+More in [docs/screenshots](../docs/screenshots). They're rendered from the real screens with sample data by `./gradlew :app:recordRoborazziDebug`, and CI uploads a fresh set on every run.
+
 ## Install
 
 Every push builds a debug APK in GitHub Actions: open the latest **android** workflow run and download `smarthommy-debug-apk`. Install it on your phone (allow "install unknown apps" for your browser or file manager), or with `adb install app-debug.apk`.
