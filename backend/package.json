@@ -1,0 +1,39 @@
+{
+  "name": "smarthommy-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SmartHommy self-hosted smart home server",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "hash-password": "tsx src/scripts/hashPassword.ts",
+    "gen-secrets": "tsx src/scripts/genSecrets.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/jwt": "^10.2.9",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/websocket": "^11.3.8",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "pino": "^10.4.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.1"
+  }
+}

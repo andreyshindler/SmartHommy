@@ -1,0 +1,38 @@
+import { EventEmitter } from 'node:events';
+import type { Device } from './model.js';
+
+/**
+ * In-process event bus. SmartHommy runs as a single process for a single
+ * home, so this is enough; it can be swapped for Redis/NATS later without
+ * touching publishers or subscribers.
+ */
+export type HomeEvent =
+  | { type: 'device.state'; device: Device }
+  | { type: 'device.added'; device: Device }
+  | { type: 'device.updated'; device: Device }
+  | { type: 'device.removed'; deviceId: string }
+  | {
+      type: 'integration.status';
+      integrationId: string;
+      status: IntegrationStatus;
+      error: string | null;
+    };
+
+export type IntegrationStatus = 'connected' | 'error' | 'connecting';
+
+export class EventBus {
+  private readonly emitter = new EventEmitter();
+
+  constructor() {
+    this.emitter.setMaxListeners(0);
+  }
+
+  publish(event: HomeEvent): void {
+    this.emitter.emit('event', event);
+  }
+
+  subscribe(listener: (event: HomeEvent) => void): () => void {
+    this.emitter.on('event', listener);
+    return () => this.emitter.off('event', listener);
+  }
+}

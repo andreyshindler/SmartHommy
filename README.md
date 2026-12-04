@@ -1,6 +1,10 @@
 # SmartHommy
 
-Self-hosted smart home controller: Android app + VPS backend, with Tuya, Google Home and pluggable integrations.
+Self-hosted smart home controller: an Android app plus a server on your VPS, with Tuya, Google Home and pluggable integrations.
 
-- Plan & architecture: [docs/PLAN.md](docs/PLAN.md)
-- UI mockups: https://claude.ai/artifact/WfgKjS1wycbxo6tmcR91v3
+| | |
+|---|---|
+| Plan & architecture | [docs/PLAN.md](docs/PLAN.md) |
+| UI mockups | https://claude.ai/artifact/WfgKjS1wycbxo6tmcR91v3 |
+| Backend (TypeScript): run, API, connect Tuya | [backend/README.md](backend/README.md) |
+| Deploy to a VPS | [deploy/README.md](deploy/README.md) |

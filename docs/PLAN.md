@@ -31,14 +31,14 @@ UI mockups: https://claude.ai/artifact/WfgKjS1wycbxo6tmcR91v3
                                                      │     │                                                                             │
         Google Assistant / Home ─── fulfillment ───▶ │     ├── Device registry (canonical devices, rooms, state)                        │
                                                      │     ├── Automation engine (triggers → conditions → actions, scheduler)          │
-                                                     │     └── Event bus (Redis pub/sub or NATS)                                        │
+                                                     │     └── Event bus (in-process; Redis/NATS later if needed)                       │
                                                      │            │                                                                      │
                                                      │  Integration workers (one per plugin)                                            │
                                                      │     ├── tuya        ──▶ Tuya Cloud OpenAPI + message queue                       │
                                                      │     ├── google      ──▶ HomeGraph (Report State) / SDM API (Nest)                │
                                                      │     └── <future>    ──▶ MQTT, Home Assistant, Matter, Shelly, Hue …              │
                                                      │                                                                                   │
-                                                     │  PostgreSQL (config, devices, history)   Redis (cache, pub/sub, jobs)            │
+                                                     │  PostgreSQL (config, devices, history, audit log)                                │
                                                      └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -50,9 +50,9 @@ UI mockups: https://claude.ai/artifact/WfgKjS1wycbxo6tmcR91v3
 | Backend | **TypeScript on Node.js (Fastify or NestJS)** | Strong typing for the plugin contract; types can be shared with a future web UI |
 | | *Alternative: Kotlin + Ktor* | One language for app and server |
 | Database | **PostgreSQL** (TimescaleDB extension later for sensor and energy history) | |
-| Cache and bus | **Redis** (pub/sub, BullMQ jobs for schedules) | Simple; can move to NATS or MQTT later |
+| Event bus | **In-process** event bus (single process, single home) | Redis or NATS only if it ever needs several processes |
 | Edge | **Caddy** | Automatic HTTPS with Let's Encrypt |
-| Deploy | **Docker Compose** on the VPS, with images built by GitHub Actions | |
+| Deploy | **Docker Compose** on the VPS (Caddy + API + Postgres), CI on GitHub Actions | |
 | Web dashboard (phase 3) | React + Vite, using the same API | |
 
 ---
@@ -172,7 +172,7 @@ GET    /oauth/authorize, POST /oauth/token   → account linking for Google
 - **Triggers:** device state change, time/cron, sunrise/sunset (with offset), geofence (reported by the app), webhook.
 - **Conditions:** state, time window, day of week, someone home or away.
 - **Actions:** device commands, run a scene, delay, notification (FCM push), webhook.
-- Stored as JSON and evaluated by a worker that listens on the event bus. Schedules use BullMQ repeatable jobs.
+- Stored as JSON and evaluated by a worker that listens on the event bus. Schedules run in-process (persisted in Postgres).
 
 ---
 
@@ -228,8 +228,19 @@ smarthommy/
 
 ---
 
-## 10. Open decisions
-1. Backend language: TypeScript (recommended) or Kotlin/Ktor?
-2. Single user only, or several family members with roles from day one?
-3. Will you have an always-on device at home for local control later, or only the cloud (VPS)?
-4. Should Google Assistant voice control (direction A) come before Nest/Google device control (direction B)?
+## 10. Decisions
+
+| Decision | Choice |
+|---|---|
+| Backend language | **TypeScript** (Node 22, Fastify) |
+| Users | **Single user** (one admin account configured in the environment) |
+| First integration | **Tuya** |
+| Local control / home agent | Open: decide before phase 5 |
+| Google order (voice control vs. controlling Google devices) | Open: decide before phase 2 |
+
+## 11. Progress
+
+- [x] Phase 0: backend foundations: device model, plugin contract, Postgres + migrations, single-user JWT auth with rotating refresh tokens, encrypted integration secrets, REST + WebSocket, Docker Compose + Caddy, CI
+- [x] Phase 1 (backend): Tuya plugin: signed OpenAPI client, device import with specs, light/plug/switch/curtain/thermostat/sensor mapping, commands, polling + confirm-after-command
+- [ ] Phase 1: Tuya push message service, so changes made outside SmartHommy arrive instantly
+- [ ] Phase 1: Android app: login, Home dashboard, device detail screens, live updates

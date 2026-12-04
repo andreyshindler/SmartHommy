@@ -1,0 +1,107 @@
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import cors from '@fastify/cors';
+import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
+import websocket from '@fastify/websocket';
+import { ZodError } from 'zod';
+import type { Db } from './db/db.js';
+import { EventBus } from './core/events.js';
+import { SecretBox } from './core/crypto.js';
+import type { IntegrationDefinition } from './integrations/types.js';
+import { AuthService } from './services/auth.js';
+import { BadRequestError, DeviceService, NotFoundError, RoomService } from './services/devices.js';
+import { IntegrationManager } from './services/integrations.js';
+import { authRoutes } from './routes/auth.js';
+import { deviceRoutes } from './routes/devices.js';
+import { roomRoutes } from './routes/rooms.js';
+import { integrationRoutes } from './routes/integrations.js';
+import { homeRoutes } from './routes/home.js';
+import { wsRoutes } from './routes/ws.js';
+
+export interface AppOptions {
+  db: Db;
+  jwtSecret: string;
+  secretsKey: string;
+  adminUsername: string;
+  adminPasswordHash: string;
+  integrations: IntegrationDefinition<any>[];
+  corsOrigins?: string[];
+  logger?: FastifyServerOptions['logger'];
+}
+
+export interface Services {
+  bus: EventBus;
+  auth: AuthService;
+  devices: DeviceService;
+  rooms: RoomService;
+  integrations: IntegrationManager;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    services: Services;
+    authenticate: (req: import('fastify').FastifyRequest) => Promise<void>;
+  }
+}
+
+export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: true });
+
+  const bus = new EventBus();
+  const devices = new DeviceService(opts.db, bus);
+  const services: Services = {
+    bus,
+    auth: new AuthService(opts.db, opts.adminUsername, opts.adminPasswordHash),
+    devices,
+    rooms: new RoomService(opts.db),
+    integrations: new IntegrationManager(opts.db, new SecretBox(opts.secretsKey), bus, devices, app.log, opts.integrations),
+  };
+  app.decorate('services', services);
+
+  await app.register(cors, { origin: opts.corsOrigins?.length ? opts.corsOrigins : false });
+  await app.register(rateLimit, { global: false });
+  await app.register(jwt, { secret: opts.jwtSecret });
+  await app.register(websocket);
+
+  app.decorate('authenticate', async (req) => {
+    await req.jwtVerify();
+  });
+
+  app.setErrorHandler((err: FastifyError, req, reply) => {
+    if (err instanceof ZodError) {
+      return reply.status(400).send({
+        error: 'bad_request',
+        message: err.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '),
+      });
+    }
+    if (err instanceof NotFoundError) return reply.status(404).send({ error: 'not_found', message: err.message });
+    if (err instanceof BadRequestError) return reply.status(400).send({ error: 'bad_request', message: err.message });
+    if (err.name === 'UnsupportedCommandError') return reply.status(422).send({ error: 'unsupported', message: err.message });
+    if (err.statusCode && err.statusCode < 500) {
+      return reply.status(err.statusCode).send({ error: err.code ?? 'error', message: err.message });
+    }
+    req.log.error({ err }, 'Unhandled error');
+    return reply.status(500).send({ error: 'internal', message: 'Internal server error' });
+  });
+
+  app.get('/health', async () => ({ ok: true }));
+
+  await app.register(authRoutes, { prefix: '/api/v1' });
+  await app.register(
+    async (api) => {
+      api.addHook('onRequest', app.authenticate);
+      await api.register(homeRoutes);
+      await api.register(deviceRoutes);
+      await api.register(roomRoutes);
+      await api.register(integrationRoutes);
+    },
+    { prefix: '/api/v1' },
+  );
+  await app.register(wsRoutes, { prefix: '/api/v1' });
+
+  app.addHook('onClose', async () => {
+    await services.integrations.stopAll();
+  });
+
+  return app;
+}
