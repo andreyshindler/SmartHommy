@@ -19,6 +19,7 @@ import com.smarthommy.app.ui.automations.describeCommand
 import com.smarthommy.app.ui.automations.describeCondition
 import com.smarthommy.app.ui.automations.describeDays
 import com.smarthommy.app.ui.automations.describeTrigger
+import com.smarthommy.app.ui.automations.describeWhen
 import com.smarthommy.app.ui.automations.firstCommand
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -77,6 +78,12 @@ class DescribeTest {
         assertEquals("On Mon, Tue", describeCondition(Condition.OnDays(listOf(1, 2)), devices))
         assertEquals("Bedroom heater room temperature is below 18°", describeCondition(automations[2].conditions[1], devices))
         assertEquals("Blinds position is 50% open", describeCondition(Condition.State("d3", "position", "eq", JsonPrimitive(50)), devices))
+    }
+
+    @Test
+    fun `card WHEN line keeps device names`() {
+        assertEquals("Hall sensor detects motion, while it's dark, between 22:00 and 06:00", describeWhen(automations[1], devices))
+        assertEquals("At 07:00 on weekdays, on Mon, Tue, Bedroom heater room temperature is below 18°", describeWhen(automations[2], devices))
     }
 
     @Test

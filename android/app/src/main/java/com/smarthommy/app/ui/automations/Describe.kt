@@ -74,6 +74,13 @@ fun describeCondition(c: Condition, devices: List<Device>): String = when (c) {
     is Condition.Sun -> if (c.state == "up") "While the sun is up" else "While it's dark"
 }
 
+/** The WHEN line of an automation card: its trigger, then its conditions. */
+fun describeWhen(a: Automation, devices: List<Device>): String =
+    (listOf(describeTrigger(a.trigger, devices)) + a.conditions.map { c ->
+        // Device names keep their capitals; the fixed phrases continue the sentence.
+        if (c is Condition.State) describeCondition(c, devices) else describeCondition(c, devices).replaceFirstChar { it.lowercase() }
+    }).joinToString(", ")
+
 fun describeAction(a: Action, devices: List<Device>, scenes: List<Scene>): String = when (a) {
     is Action.Device -> describeCommand(a.command, deviceName(a.deviceId, devices))
     is Action.RunScene -> "Run ${scenes.firstOrNull { it.id == a.sceneId }?.name ?: "a deleted scene"}"

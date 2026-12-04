@@ -286,7 +286,7 @@ fun AutomationCard(
                 }
                 PillToggle(on = a.enabled, label = "${a.name} enabled", onToggle = onToggle, onTrack = Palette.Amber.copy(alpha = 0.3f))
             }
-            Rule("WHEN", Palette.Blue, describeTrigger(a.trigger, devices) + a.conditions.joinToString("") { ", " + describeCondition(it, devices).lowercase() }, dim)
+            Rule("WHEN", Palette.Blue, describeWhen(a, devices), dim)
             Rule("THEN", Palette.Amber, a.actions.joinToString(" · ") { describeAction(it, devices, scenes) }, dim)
         }
     }
