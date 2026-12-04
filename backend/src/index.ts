@@ -21,6 +21,7 @@ async function main() {
     adminUsername: config.ADMIN_USERNAME,
     adminPasswordHash: config.ADMIN_PASSWORD_HASH,
     integrations: builtInIntegrations,
+    defaultTimeZone: config.TZ,
     corsOrigins: config.CORS_ORIGINS?.split(',').map((s) => s.trim()).filter(Boolean),
     logger: {
       level: config.LOG_LEVEL,
@@ -30,6 +31,7 @@ async function main() {
   if (applied.length) app.log.info({ applied }, 'Database migrations applied');
 
   await app.services.integrations.startAll();
+  await app.services.automations.start();
   await app.listen({ host: config.HOST, port: config.PORT });
 
   const shutdown = async (signal: string) => {

@@ -12,6 +12,20 @@ export type HomeEvent =
   | { type: 'device.updated'; device: Device }
   | { type: 'device.removed'; deviceId: string }
   | {
+      type: 'scene.ran';
+      sceneId: string;
+      ok: boolean;
+      results: { deviceId: string; ok: boolean; error?: string }[];
+    }
+  | {
+      type: 'automation.ran';
+      automationId: string;
+      ok: boolean;
+      error: string | null;
+      at: string;
+      source: 'trigger' | 'manual';
+    }
+  | {
       type: 'integration.status';
       integrationId: string;
       status: IntegrationStatus;

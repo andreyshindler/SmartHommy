@@ -15,6 +15,8 @@ const envSchema = z.object({
   ADMIN_PASSWORD_HASH: z.string().startsWith('scrypt:', 'ADMIN_PASSWORD_HASH must come from `npm run hash-password`'),
   /** Comma-separated origins allowed for browser clients (the Android app does not need this). */
   CORS_ORIGINS: z.string().optional(),
+  /** Default home time zone (IANA name) until one is set in the app. */
+  TZ: z.string().optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;

@@ -11,12 +11,16 @@ import type { IntegrationDefinition } from './integrations/types.js';
 import { AuthService } from './services/auth.js';
 import { BadRequestError, DeviceService, NotFoundError, RoomService } from './services/devices.js';
 import { IntegrationManager } from './services/integrations.js';
+import { SceneService } from './services/scenes.js';
+import { AutomationService } from './services/automations.js';
+import { SettingsService } from './services/settings.js';
 import { authRoutes } from './routes/auth.js';
 import { deviceRoutes } from './routes/devices.js';
 import { roomRoutes } from './routes/rooms.js';
 import { integrationRoutes } from './routes/integrations.js';
 import { homeRoutes } from './routes/home.js';
 import { wsRoutes } from './routes/ws.js';
+import { automationRoutes } from './routes/automations.js';
 
 export interface AppOptions {
   db: Db;
@@ -26,6 +30,8 @@ export interface AppOptions {
   adminPasswordHash: string;
   integrations: IntegrationDefinition<any>[];
   corsOrigins?: string[];
+  /** Schedules use this until a time zone is set in the app. Default: the server's. */
+  defaultTimeZone?: string;
   logger?: FastifyServerOptions['logger'];
 }
 
@@ -35,6 +41,9 @@ export interface Services {
   devices: DeviceService;
   rooms: RoomService;
   integrations: IntegrationManager;
+  scenes: SceneService;
+  automations: AutomationService;
+  settings: SettingsService;
 }
 
 declare module 'fastify' {
@@ -49,12 +58,17 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   const bus = new EventBus();
   const devices = new DeviceService(opts.db, bus);
+  const settings = new SettingsService(opts.db, opts.defaultTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const scenes = new SceneService(opts.db, bus, devices);
   const services: Services = {
     bus,
     auth: new AuthService(opts.db, opts.adminUsername, opts.adminPasswordHash),
     devices,
     rooms: new RoomService(opts.db),
     integrations: new IntegrationManager(opts.db, new SecretBox(opts.secretsKey), bus, devices, app.log, opts.integrations),
+    scenes,
+    automations: new AutomationService(opts.db, bus, devices, scenes, settings, app.log),
+    settings,
   };
   app.decorate('services', services);
 
@@ -94,12 +108,14 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       await api.register(deviceRoutes);
       await api.register(roomRoutes);
       await api.register(integrationRoutes);
+      await api.register(automationRoutes);
     },
     { prefix: '/api/v1' },
   );
   await app.register(wsRoutes, { prefix: '/api/v1' });
 
   app.addHook('onClose', async () => {
+    services.automations.stop();
     await services.integrations.stopAll();
   });
 
