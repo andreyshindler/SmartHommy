@@ -152,7 +152,8 @@ describe('Tuya integration end to end', () => {
     const messages: any[] = [];
     ws.on('message', (m) => messages.push(JSON.parse(String(m))));
 
-    // Someone switches the plug on in the Smart Life app; Tuya publishes the change.
+    // Someone switches the plug on in the Smart Life app: Tuya's cloud state changes and it publishes the change.
+    cloud.device('plug1').status.switch_1 = true;
     await mq.publish({ devId: 'plug1', status: [{ code: 'switch_1', value: true, t: Date.now() }] });
 
     const event = await waitFor(() => messages.find((m) => m.type === 'device.state' && m.device.id === plug1.id));
@@ -169,7 +170,7 @@ describe('Tuya integration end to end', () => {
     const tuyaInstance = (app.services.integrations as any).running.get('tuya');
     await tuyaInstance.pollOnce();
     await tuyaInstance.pollOnce();
-    expect(states().length).toBe(afterSync);
+    expect(states().slice(afterSync)).toEqual([]); // shows the unexpected events if any
     off();
   });
 
