@@ -66,7 +66,7 @@ class AutomationsRepositoryTest {
         assertEquals(Action.Delay(300), list[1].actions[1])
         assertEquals(Trigger.Time("07:00", listOf(1, 2, 3, 4, 5)), list[2].trigger)
         assertEquals(Action.RunScene("s1"), list[2].actions.single())
-        assertEquals(JsonPrimitive(18), (list[2].conditions[1] as Condition.State).value)
+        assertEquals(JsonPrimitive(18), (list[2].conditions[0] as Condition.State).value)
     }
 
     @Test

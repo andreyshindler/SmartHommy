@@ -76,14 +76,14 @@ class DescribeTest {
         assertEquals("While it's dark", describeCondition(Condition.Sun("down"), devices))
         assertEquals("Between 22:00 and 06:00", describeCondition(Condition.TimeWindow("22:00", "06:00"), devices))
         assertEquals("On Mon, Tue", describeCondition(Condition.OnDays(listOf(1, 2)), devices))
-        assertEquals("Bedroom heater room temperature is below 18°", describeCondition(automations[2].conditions[1], devices))
+        assertEquals("Bedroom heater room temperature is below 18°", describeCondition(automations[2].conditions[0], devices))
         assertEquals("Blinds position is 50% open", describeCondition(Condition.State("d3", "position", "eq", JsonPrimitive(50)), devices))
     }
 
     @Test
     fun `card WHEN line keeps device names`() {
         assertEquals("Hall sensor detects motion, while it's dark, between 22:00 and 06:00", describeWhen(automations[1], devices))
-        assertEquals("At 07:00 on weekdays, on Mon, Tue, Bedroom heater room temperature is below 18°", describeWhen(automations[2], devices))
+        assertEquals("At 07:00 on weekdays, Bedroom heater room temperature is below 18°", describeWhen(automations[2], devices))
     }
 
     @Test

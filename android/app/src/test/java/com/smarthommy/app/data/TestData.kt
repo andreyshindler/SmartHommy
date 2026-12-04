@@ -64,10 +64,10 @@ object TestData {
        "nextRunAt": null, "problems": []},
       {"id": "a3", "name": "Wake up", "enabled": false,
        "trigger": {"type": "time", "at": "07:00", "days": [1, 2, 3, 4, 5]},
-       "conditions": [{"type": "days", "days": [1, 2]}, {"type": "state", "deviceId": "d2", "attribute": "ambient", "op": "lt", "value": 18}],
+       "conditions": [{"type": "state", "deviceId": "d2", "attribute": "ambient", "op": "lt", "value": 18}],
        "actions": [{"type": "scene", "sceneId": "s1"}],
        "lastRunAt": null, "lastStatus": null, "lastError": null, "nextRunAt": null,
-       "problems": ["Set your home location in Settings to use sunrise and sunset."]}
+       "problems": []}
     ]}"""
 
     const val SCENES_JSON = """{"scenes": [
