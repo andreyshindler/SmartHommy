@@ -235,6 +235,7 @@ smarthommy/
 | Backend language | **TypeScript** (Node 22, Fastify) |
 | Users | **Single user** (one admin account configured in the environment) |
 | First integration | **Tuya** |
+| Android structure | **One `:app` module, manual DI** (an `AppContainer`) while it's a one-person app; split into modules and add Hilt/Room when features or the offline cache need them |
 | Local control / home agent | Open: decide before phase 5 |
 | Google order (voice control vs. controlling Google devices) | Open: decide before phase 2 |
 
@@ -243,4 +244,5 @@ smarthommy/
 - [x] Phase 0: backend foundations: device model, plugin contract, Postgres + migrations, single-user JWT auth with rotating refresh tokens, encrypted integration secrets, REST + WebSocket, Docker Compose + Caddy, CI
 - [x] Phase 1 (backend): Tuya plugin: signed OpenAPI client, device import with specs, light/plug/switch/curtain/thermostat/sensor mapping, commands, polling + confirm-after-command
 - [x] Phase 1: Tuya instant updates through the message service (AES-GCM/ECB, auto-reconnect, 15-minute safety poll, polling fallback)
-- [ ] Phase 1: Android app: login, Home dashboard, device detail screens, live updates
+- [x] Phase 1: Android app: sign-in (refresh token encrypted with the Android Keystore), Home dashboard with room filter and live summary, capability-driven device screen (power, brightness, white/colour, thermostat dial, position, sensors, rename/room/favourite), Integrations list + connect form generated from each integration's JSON Schema, Settings, WebSocket live updates while the app is open, optimistic commands, unit + screenshot tests, CI debug APK
+- [ ] Next: rooms editor, scenes and automations (phase 3), offline cache, widgets / Quick Settings tiles, push notifications

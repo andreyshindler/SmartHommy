@@ -1,0 +1,156 @@
+package com.smarthommy.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.smarthommy.app.data.HomeState
+import com.smarthommy.app.data.IntegrationsState
+import com.smarthommy.app.data.TestData
+import com.smarthommy.app.data.model.AppJson
+import com.smarthommy.app.data.model.AvailableIntegration
+import com.smarthommy.app.data.model.Device
+import com.smarthommy.app.data.model.IntegrationHealth
+import com.smarthommy.app.data.model.IntegrationInfo
+import com.smarthommy.app.data.model.Room
+import com.smarthommy.app.data.network.LiveStatus
+import com.smarthommy.app.ui.device.DeviceScreen
+import com.smarthommy.app.ui.home.HomeScreen
+import com.smarthommy.app.ui.integrations.ConnectScreen
+import com.smarthommy.app.ui.integrations.ConnectUiState
+import com.smarthommy.app.ui.integrations.IntegrationsScreen
+import com.smarthommy.app.ui.integrations.initialValues
+import com.smarthommy.app.ui.integrations.parseConfigSchema
+import com.smarthommy.app.ui.login.LoginScreen
+import com.smarthommy.app.ui.login.LoginUiState
+import com.smarthommy.app.ui.settings.SettingsScreen
+import com.smarthommy.app.ui.theme.Palette
+import com.smarthommy.app.ui.theme.SmartHommyTheme
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
+import java.time.LocalDateTime
+
+/**
+ * Renders each screen with sample data. Plain `testDebugUnitTest` only checks they compose;
+ * `recordRoborazziDebug` also saves the images to docs/screenshots.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w390dp-h844dp-xxhdpi")
+class ScreenshotTest {
+    private fun device(json: String) = AppJson.decodeFromString<Device>(json)
+
+    private val rooms = listOf(Room("r1", "Bedroom"), Room("r2", "Living room"), Room("r3", "Kitchen"))
+
+    private val devices = listOf(
+        device(TestData.LAMP_JSON).copy(name = "Floor lamp", roomId = "r2"),
+        device(TestData.HEATER_JSON),
+        device(TestData.BLIND_JSON).copy(name = "Living room blinds", roomId = "r2"),
+        device(TestData.LAMP_JSON).copy(id = "d4", name = "Ceiling light", roomId = "r3", capabilities = device(TestData.LAMP_JSON).capabilities.map {
+            if (it is com.smarthommy.app.data.model.OnOff) it.copy(state = com.smarthommy.app.data.model.OnOff.State(false)) else it
+        }),
+        device(TestData.LAMP_JSON).copy(id = "d5", name = "Hall plug", kind = "outlet", online = false, capabilities = device(TestData.LAMP_JSON).capabilities.take(1)),
+    )
+
+    private val tuyaSchema = AppJson.parseToJsonElement(
+        """{"type":"object","required":["accessId","accessSecret","region"],"properties":{
+          "accessId":{"type":"string","title":"Access ID / Client ID"},
+          "accessSecret":{"type":"string","title":"Access Secret / Client Secret","format":"password"},
+          "region":{"type":"string","title":"Data center","enum":["cn","us","eu","in"],"default":"eu"},
+          "realtime":{"type":"boolean","title":"Instant updates (needs Message Service enabled in the Tuya project)","default":true},
+          "pollIntervalSeconds":{"type":"integer","title":"Refresh interval when instant updates are off or unavailable (seconds)","minimum":10,"maximum":3600,"default":60}}}""",
+    ).jsonObject
+
+    private fun capture(name: String, content: @Composable () -> Unit) = captureRoboImage("$name.png") {
+        SmartHommyTheme {
+            Box(Modifier.fillMaxSize().background(Palette.Ground)) { content() }
+        }
+    }
+
+    @Test
+    fun login() = capture("login") {
+        LoginScreen(LoginUiState(server = "https://home.example.com", username = "me"), {}, {}, {}, {})
+    }
+
+    @Test
+    fun home() = capture("home") {
+        HomeScreen(
+            state = HomeState(loading = false, rooms = rooms, devices = devices),
+            live = LiveStatus.Live,
+            refreshing = false,
+            onRefresh = {}, onToggle = {}, onOpenDevice = {}, onAddIntegration = {},
+            now = LocalDateTime.of(2026, 12, 4, 19, 30),
+        )
+    }
+
+    @Test
+    fun homeEmpty() = capture("home-empty") {
+        HomeScreen(HomeState(loading = false), LiveStatus.Connecting, false, {}, {}, {}, {}, LocalDateTime.of(2026, 12, 4, 9, 0))
+    }
+
+    @Test
+    fun light() = capture("device-light") {
+        DeviceScreen(devices[0].copy(capabilities = devices[0].capabilities + AppJson.decodeFromString<Device>(
+            """{"id":"x","integrationId":"t","externalId":"x","name":"x","kind":"light","online":true,"capabilities":[
+              {"type":"ColorTemperature","state":{"kelvin":3000},"range":{"min":2700,"max":6500}}]}""",
+        ).capabilities), rooms, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun thermostat() = capture("device-thermostat") {
+        DeviceScreen(devices[1], rooms, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun blinds() = capture("device-blinds") {
+        DeviceScreen(devices[2], rooms, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun integrations() = capture("integrations") {
+        val tuya = IntegrationInfo(
+            id = "tuya", displayName = "Tuya Cloud", status = "connected", deviceCount = 14,
+            lastSyncAt = Instant.now().minusSeconds(240).toString(),
+            health = IntegrationHealth(ok = true, details = AppJson.parseToJsonElement("""{"realtime":"connected"}""") as JsonObject),
+        )
+        IntegrationsScreen(
+            state = IntegrationsState(
+                loading = false,
+                connected = listOf(tuya),
+                available = listOf(
+                    AvailableIntegration("tuya", "Tuya Cloud", "Tuya / Smart Life devices", tuyaSchema),
+                    AvailableIntegration("demo", "Demo devices", "Pretend devices to try SmartHommy without hardware", JsonObject(emptyMap())),
+                ),
+            ),
+            refreshing = false, onRefresh = {}, onConnect = {}, onSync = {}, onDisconnect = {},
+        )
+    }
+
+    @Test
+    fun connect() = capture("connect-tuya") {
+        val fields = parseConfigSchema(tuyaSchema)
+        ConnectScreen(
+            ConnectUiState(
+                title = "Tuya Cloud",
+                description = "Tuya / Smart Life devices through a Tuya IoT Platform cloud project.",
+                fields = fields,
+                values = initialValues(fields, null) + ("accessId" to "p4x9w2mk7d"),
+                errors = mapOf("accessSecret" to "Required"),
+            ),
+            {}, { _, _ -> }, {},
+        )
+    }
+
+    @Test
+    fun settings() = capture("settings") {
+        SettingsScreen("https://home.example.com", "me", LiveStatus.Live, "0.1.0", {})
+    }
+}

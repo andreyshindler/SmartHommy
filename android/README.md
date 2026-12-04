@@ -1,0 +1,54 @@
+# SmartHommy for Android
+
+Kotlin + Jetpack Compose app for the SmartHommy server. It talks to the server's REST API and WebSocket only, never to Tuya or Google directly, so the app needs no changes when integrations are added.
+
+## Install
+
+Every push builds a debug APK in GitHub Actions: open the latest **android** workflow run and download `smarthommy-debug-apk`. Install it on your phone (allow "install unknown apps" for your browser or file manager), or with `adb install app-debug.apk`.
+
+## Sign in
+
+1. Deploy the server ([deploy/README.md](../deploy/README.md)), so it runs at e.g. `https://home.example.com`.
+2. Open the app and enter that address, plus `ADMIN_USERNAME` and the password you hashed into `ADMIN_PASSWORD_HASH`.
+3. If you have no devices yet, go to **Integrations → Tuya Cloud** and enter the Access ID, Access Secret and data center from your Tuya IoT project ([backend/README.md](../backend/README.md#connect-tuya)).
+
+You only sign in once. The app keeps a rotating refresh token, encrypted with an Android Keystore key, and gets short-lived access tokens with it. **Sign out** in Settings revokes it on the server.
+
+For a server on your computer during development: debug builds allow plain `http://`, and the emulator reaches your computer at `http://10.0.2.2:8080`.
+
+## What's in it
+
+| Screen | What it does |
+|---|---|
+| Home | Greeting, live connection badge, inside temperature / humidity / power now, room filter, device tiles with quick on/off |
+| Device | Controls generated from the device's capabilities: power, brightness pill, white presets + slider, colours, thermostat dial and modes, blinds position, lock state, sensor readings. The menu renames the device, picks or creates its room, and marks favourites |
+| Integrations | Connected integrations with status, device count, last sync and instant-update state, plus Sync / Settings / Remove. The connect form is generated from the JSON Schema each integration publishes, so a new backend integration shows up here without an app update |
+| Settings | Server, account, live-update status, sign out, version |
+
+Changes show up immediately: commands are applied optimistically and confirmed (or rolled back with a message) by the server's reply. While the app is open, a WebSocket streams device and integration changes. It disconnects in the background and catches up with a refresh when it reconnects.
+
+## Develop
+
+Requirements: JDK 21 and an Android SDK with platform `android-37.2` (Android Studio installs it on first sync).
+
+```bash
+cd android
+./gradlew :app:assembleDebug            # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:testDebugUnitTest        # unit tests + screen rendering (Robolectric)
+./gradlew :app:recordRoborazziDebug     # also save screen captures to docs/screenshots
+```
+
+Layout (`app/src/main/java/com/smarthommy/app`):
+
+```
+AppContainer.kt         manual dependency wiring (one per process)
+SmartHommyApp.kt        session restore; live updates only while visible
+MainActivity.kt         sign-in gate, bottom navigation, routes
+data/model/             API models; capabilities mirror backend/src/core/model.ts
+data/session/           sign-in, token refresh, Keystore-encrypted storage
+data/network/           Retrofit API with auto-refresh, WebSocket live updates
+data/*Repository.kt     state for Home and Integrations, optimistic commands, live events
+ui/                     Compose screens: home, device, integrations, login, settings, theme
+```
+
+Adding a capability: add it to `data/model/Models.kt` (and `CapabilitySerializer`), the command to `Commands.kt` with its optimistic rule, and a control in `ui/device/DeviceScreen.kt`. Older app versions show unknown capabilities as "can't control yet" instead of failing.

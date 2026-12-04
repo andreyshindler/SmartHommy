@@ -1,0 +1,68 @@
+package com.smarthommy.app
+
+import android.content.Context
+import com.smarthommy.app.data.HomeRepository
+import com.smarthommy.app.data.IntegrationsRepository
+import com.smarthommy.app.data.network.ApiClient
+import com.smarthommy.app.data.network.ApiService
+import com.smarthommy.app.data.network.LiveUpdates
+import com.smarthommy.app.data.session.DataStoreSessionStore
+import com.smarthommy.app.data.session.SessionManager
+import com.smarthommy.app.data.session.SessionState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
+
+/** Manual dependency wiring; one instance per process. */
+class AppContainer(context: Context) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val baseHttp = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .pingInterval(30, TimeUnit.SECONDS)
+        .build()
+
+    val sessionStore = DataStoreSessionStore(context)
+    val session = SessionManager(sessionStore, baseHttp)
+
+    @Volatile private var client: ApiClient? = null
+
+    /** The API for the signed-in server. */
+    fun api(): ApiService {
+        val state = session.state.value as? SessionState.LoggedIn ?: error("Not signed in")
+        val current = client
+        if (current != null && current.serverUrl == state.serverUrl) return current.api
+        return synchronized(this) {
+            client?.takeIf { it.serverUrl == state.serverUrl }?.api
+                ?: ApiClient(state.serverUrl, session, baseHttp).also { client = it }.api
+        }
+    }
+
+    val home = HomeRepository(::api)
+    val integrations = IntegrationsRepository(::api, home)
+
+    val live: LiveUpdates by lazy {
+        LiveUpdates(
+            http = baseHttp,
+            session = session,
+            scope = scope,
+            onEvent = { event ->
+                home.handleEvent(event)
+                if (event["type"]?.jsonPrimitive?.content == "integration.status") {
+                    val id = event["integrationId"]?.jsonPrimitive?.content
+                    val status = event["status"]?.jsonPrimitive?.content
+                    if (id != null && status != null) {
+                        integrations.onStatus(id, status, event["error"]?.jsonPrimitive?.contentOrNull)
+                    }
+                }
+            },
+            onConnected = { scope.launch { home.refresh() } },
+        )
+    }
+}

@@ -1,0 +1,186 @@
+package com.smarthommy.app.data.model
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonContentPolymorphicSerializer
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Mirrors the backend's canonical device model (backend/src/core/model.ts).
+ * Capabilities are what the UI renders controls from, so a new device type
+ * needs no new screen.
+ */
+
+val AppJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    encodeDefaults = true
+}
+
+@Serializable(with = CapabilitySerializer::class)
+sealed interface Capability {
+    val type: String
+}
+
+@Serializable
+data class OnOff(val state: State, override val type: String = "OnOff") : Capability {
+    @Serializable data class State(val on: Boolean)
+}
+
+@Serializable
+data class Brightness(val state: State, override val type: String = "Brightness") : Capability {
+    @Serializable data class State(val brightness: Int)
+}
+
+@Serializable
+data class ColorTemperature(
+    val state: State,
+    val range: Range,
+    override val type: String = "ColorTemperature",
+) : Capability {
+    @Serializable data class State(val kelvin: Int)
+    @Serializable data class Range(val min: Int, val max: Int)
+}
+
+@Serializable
+data class ColorRgb(val state: State, override val type: String = "ColorRgb") : Capability {
+    @Serializable data class State(val hex: String)
+}
+
+@Serializable
+data class Thermostat(
+    val state: State,
+    val range: Range,
+    val modes: List<String>,
+    override val type: String = "Thermostat",
+) : Capability {
+    @Serializable data class State(val mode: String, val target: Double, val ambient: Double? = null)
+    @Serializable data class Range(val min: Double, val max: Double, val step: Double)
+}
+
+@Serializable
+data class OpenClose(val state: State, override val type: String = "OpenClose") : Capability {
+    @Serializable data class State(val percent: Int)
+}
+
+@Serializable
+data class Lock(val state: State, override val type: String = "Lock") : Capability {
+    @Serializable data class State(val locked: Boolean)
+}
+
+@Serializable
+data class Sensor(val state: State, override val type: String = "Sensor") : Capability {
+    @Serializable
+    data class State(val kind: String, val value: JsonPrimitive, val unit: String? = null) {
+        val number: Double? get() = value.doubleOrNull
+        val flag: Boolean? get() = value.booleanOrNull
+    }
+}
+
+/** A capability this app version doesn't know yet; kept so the device still loads. */
+@Serializable
+data class UnknownCapability(override val type: String, val raw: JsonObject = JsonObject(emptyMap())) : Capability
+
+object CapabilitySerializer : JsonContentPolymorphicSerializer<Capability>(Capability::class) {
+    override fun selectDeserializer(element: JsonElement): KSerializer<out Capability> =
+        when (element.jsonObject["type"]?.jsonPrimitive?.content) {
+            "OnOff" -> OnOff.serializer()
+            "Brightness" -> Brightness.serializer()
+            "ColorTemperature" -> ColorTemperature.serializer()
+            "ColorRgb" -> ColorRgb.serializer()
+            "Thermostat" -> Thermostat.serializer()
+            "OpenClose" -> OpenClose.serializer()
+            "Lock" -> Lock.serializer()
+            "Sensor" -> Sensor.serializer()
+            else -> UnknownAsCapability
+        }
+
+    /** Decodes any object into UnknownCapability, keeping its fields. */
+    private object UnknownAsCapability : KSerializer<UnknownCapability> by UnknownCapability.serializer() {
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): UnknownCapability {
+            val obj = (decoder as kotlinx.serialization.json.JsonDecoder).decodeJsonElement().jsonObject
+            return UnknownCapability(obj["type"]?.jsonPrimitive?.content ?: "?", obj)
+        }
+    }
+}
+
+@Serializable
+data class Device(
+    val id: String,
+    val integrationId: String,
+    val externalId: String,
+    val name: String,
+    val roomId: String? = null,
+    val kind: String,
+    val capabilities: List<Capability>,
+    val online: Boolean,
+    val favourite: Boolean = false,
+    val updatedAt: String = "",
+) {
+    inline fun <reified T : Capability> cap(): T? = capabilities.filterIsInstance<T>().firstOrNull()
+    val sensors: List<Sensor> get() = capabilities.filterIsInstance<Sensor>()
+}
+
+@Serializable
+data class Room(val id: String, val name: String, val icon: String? = null, val sortOrder: Int = 0)
+
+@Serializable
+data class HomeSummary(
+    val temperature: Double? = null,
+    val humidity: Double? = null,
+    val powerWatts: Double? = null,
+    val devicesOnline: Int = 0,
+    val devicesTotal: Int = 0,
+)
+
+@Serializable
+data class IntegrationStatusBrief(val id: String, val displayName: String, val status: String, val error: String? = null)
+
+@Serializable
+data class HomeResponse(
+    val summary: HomeSummary,
+    val rooms: List<Room>,
+    val devices: List<Device>,
+    val integrations: List<IntegrationStatusBrief> = emptyList(),
+)
+
+@Serializable
+data class IntegrationHealth(val ok: Boolean, val message: String? = null, val details: JsonObject? = null) {
+    /** Tuya: "connected" | "connecting" | "disconnected" | "disabled". */
+    val realtime: String? get() = details?.get("realtime")?.jsonPrimitive?.content
+    val realtimeError: String? get() = details?.get("realtimeError")?.jsonPrimitive?.content
+}
+
+@Serializable
+data class IntegrationInfo(
+    val id: String,
+    val displayName: String,
+    val status: String,
+    val error: String? = null,
+    val deviceCount: Int = 0,
+    val lastSyncAt: String? = null,
+    val health: IntegrationHealth? = null,
+    val config: JsonObject = JsonObject(emptyMap()),
+)
+
+@Serializable
+data class AvailableIntegration(
+    val id: String,
+    val displayName: String,
+    val description: String = "",
+    val configSchema: JsonObject,
+)
+
+@Serializable data class DevicesResponse(val devices: List<Device>)
+@Serializable data class RoomsResponse(val rooms: List<Room>)
+@Serializable data class IntegrationsResponse(val integrations: List<IntegrationInfo>)
+@Serializable data class AvailableIntegrationsResponse(val integrations: List<AvailableIntegration>)
+@Serializable data class TokenResponse(val accessToken: String, val refreshToken: String)
+@Serializable data class ApiError(val error: String = "", val message: String = "")
