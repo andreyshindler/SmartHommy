@@ -11,6 +11,8 @@ import com.smarthommy.app.data.model.AvailableIntegrationsResponse
 import com.smarthommy.app.data.model.GoogleStatus
 import com.smarthommy.app.data.model.GoogleVisibility
 import com.smarthommy.app.data.model.HomeSettings
+import com.smarthommy.app.data.model.PresenceReport
+import com.smarthommy.app.data.model.PresenceStatus
 import com.smarthommy.app.data.model.PushDevice
 import com.smarthommy.app.data.model.PushRegistration
 import com.smarthommy.app.data.model.PushStatus
@@ -43,6 +45,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import java.io.IOException
 
@@ -63,7 +66,7 @@ interface ApiService {
     @PATCH("rooms/{id}") suspend fun updateRoom(@Path("id") id: String, @Body body: JsonObject): Room
 
     /** Every room's id, in the new order. */
-    @retrofit2.http.PUT("rooms/order") suspend fun reorderRooms(@Body body: JsonObject): RoomsResponse
+    @PUT("rooms/order") suspend fun reorderRooms(@Body body: JsonObject): RoomsResponse
 
     @DELETE("rooms/{id}") suspend fun deleteRoom(@Path("id") id: String): retrofit2.Response<Unit>
 
@@ -126,6 +129,12 @@ interface ApiService {
     @DELETE("push/devices/{id}") suspend fun removePushDevice(@Path("id") id: String): retrofit2.Response<Unit>
 
     @POST("push/test") suspend fun testPush(): PushTestResult
+
+    @GET("presence") suspend fun presence(): PresenceStatus
+
+    @PUT("presence/phones/{id}") suspend fun reportPresence(@Path("id") id: String, @Body body: PresenceReport): PresenceStatus
+
+    @DELETE("presence/phones/{id}") suspend fun removePresencePhone(@Path("id") id: String): PresenceStatus
 }
 
 /** Authenticated HTTP client + Retrofit service for one server. */

@@ -70,6 +70,20 @@ class AutomationsRepositoryTest {
     }
 
     @Test
+    fun `decodes and encodes arrive and leave`() {
+        val a = AppJson.decodeFromString<AutomationsResponse>(
+            """{"automations": [{"id": "a4", "name": "Welcome home", "enabled": true,
+              "trigger": {"type": "presence", "event": "arrive"}, "conditions": [{"type": "presence", "is": "away"}],
+              "actions": [{"type": "notify", "message": "Welcome back"}],
+              "lastRunAt": null, "lastStatus": null, "lastError": null, "nextRunAt": null, "problems": []}]}""",
+        ).automations.single()
+        assertEquals(Trigger.Presence("arrive"), a.trigger)
+        assertEquals(Condition.Presence("away"), a.conditions.single())
+        assertEquals("""{"type":"presence","event":"leave"}""", AppJson.encodeToString<Trigger>(Trigger.Presence("leave")))
+        assertEquals("""{"type":"presence","is":"home"}""", AppJson.encodeToString<Condition>(Condition.Presence("home")))
+    }
+
+    @Test
     fun `encodes input the way the server validates it`() {
         val input = AutomationInput(
             name = "Night light",

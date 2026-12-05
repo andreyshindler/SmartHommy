@@ -36,6 +36,8 @@ class SmartHommyApp : Application() {
                         container.live.start(s.serverUrl)
                         // Keeps this phone registered and notices notifications turned on or off in the system settings.
                         launch { container.push.refresh() }
+                        // Android drops geofences when location is switched off; put arrive & leave's back.
+                        launch { container.geofence.rewatch() }
                     }
                     s is SessionState.LoggedOut -> {
                         container.live.stop()
@@ -44,6 +46,7 @@ class SmartHommyApp : Application() {
                         container.automations.clear()
                         container.google.clear()
                         container.push.clear()
+                        container.presence.clear()
                     }
                     else -> if (s !is SessionState.Loading) container.live.stop()
                 }

@@ -252,4 +252,5 @@ smarthommy/
 - [x] Phase 2 (first part): Google voice control: OAuth 2.0 account linking (sign-in page, single-use codes, hashed tokens), SYNC / QUERY / EXECUTE / DISCONNECT fulfillment for every device and scene (rooms as room hints), PIN for unlocking by voice, Report State and Request Sync through HomeGraph with a service account, choose what Google sees; Android Google Assistant screen (link status, setup steps with the console addresses, what Google sees, sync / unlink)
 - [x] Rooms editor: add, rename, pick an icon, reorder and delete rooms, tick the devices in each; changes reach live clients and Google's room hints
 - [x] Push notifications: Firebase Cloud Messaging set up from the server (no google-services.json in the app), phones register themselves, Notify step in automations, Notifications screen with a test
-- [ ] Next: arrive / leave home triggers (geofencing), offline cache, widgets / Quick Settings tiles
+- [x] Arrive / leave home: each phone that turns it on watches a geofence around the home location and reports only home or away; triggers fire when the first person gets home and when the last one leaves, plus a someone home / nobody home condition
+- [ ] Next: offline cache, widgets / Quick Settings tiles

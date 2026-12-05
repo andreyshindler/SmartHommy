@@ -236,11 +236,12 @@ fun AutomationEditorScreen(
         // WHEN
         EditorSection("WHEN", Palette.Blue)
         Segmented(
-            listOf("time" to "Time", "sun" to "Sun", "device" to "Device"),
+            listOf("time" to "Time", "sun" to "Sun", "device" to "Device", "presence" to "Home"),
             when (draft.trigger) {
                 is Trigger.Time -> "time"
                 is Trigger.Sun -> "sun"
                 is Trigger.DeviceState -> "device"
+                is Trigger.Presence -> "presence"
             },
             Palette.Blue,
         ) { type ->
@@ -249,6 +250,7 @@ fun AutomationEditorScreen(
                     trigger = when (type) {
                         "time" -> d.trigger as? Trigger.Time ?: Trigger.Time("07:00")
                         "sun" -> d.trigger as? Trigger.Sun ?: Trigger.Sun("sunset")
+                        "presence" -> d.trigger as? Trigger.Presence ?: Trigger.Presence("arrive")
                         else -> d.trigger as? Trigger.DeviceState ?: firstDevice?.defaultMatch()?.let { m ->
                             Trigger.DeviceState(m.deviceId, m.attribute, m.op, m.value)
                         } ?: Trigger.DeviceState("", "on", "eq", JsonPrimitive(true))
@@ -270,6 +272,7 @@ fun AutomationEditorScreen(
             "Time window" to { addCondition(Condition.TimeWindow("22:00", "06:00")) },
             "Days" to { addCondition(Condition.OnDays(listOf(1, 2, 3, 4, 5))) },
             "Dark / light" to { addCondition(Condition.Sun("down")) },
+            "Home / away" to { addCondition(Condition.Presence("away")) },
             "Device state" to firstDevice?.let { d ->
                 { d.defaultMatch().let { m -> addCondition(Condition.State(m.deviceId, m.attribute, m.op, m.value)) } }
             },
@@ -356,6 +359,16 @@ private fun TriggerEditor(t: Trigger, devices: List<Device>, settings: HomeSetti
                     )
                     DaysPicker(t.days) { onChange(t.copy(days = it)) }
                 }
+                is Trigger.Presence -> {
+                    Segmented(listOf("arrive" to "Someone arrives", "leave" to "Everyone leaves"), t.event, Palette.Blue) {
+                        onChange(t.copy(event = it))
+                    }
+                    Text(
+                        "Phones with Settings → Arrive & leave turned on tell your server when they cross the circle around home.",
+                        color = Palette.Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 is Trigger.DeviceState -> {
                     MatchEditor(Match(t.deviceId, t.attribute, t.op, t.value), devices, eventWording = true) { m ->
                         onChange(t.copy(deviceId = m.deviceId, attribute = m.attribute, op = m.op, value = m.value))
@@ -378,6 +391,7 @@ private fun conditionTitle(c: Condition) = when (c) {
     is Condition.OnDays -> "Days"
     is Condition.Sun -> "Dark or light"
     is Condition.State -> "Device state"
+    is Condition.Presence -> "Home or away"
 }
 
 @Composable
@@ -389,6 +403,9 @@ private fun ConditionEditor(c: Condition, devices: List<Device>, onChange: (Cond
         }
         // A days condition needs at least one day; "none" and "all" both mean every day.
         is Condition.OnDays -> DaysPicker(c.days) { onChange(c.copy(days = it ?: (0..6).toList())) }
+        is Condition.Presence -> Segmented(listOf("home" to "Someone's home", "away" to "Nobody's home"), c.state, Palette.Blue) {
+            onChange(c.copy(state = it))
+        }
         is Condition.Sun -> Segmented(listOf("down" to "While it's dark", "up" to "While it's light"), c.state, Palette.Blue) {
             onChange(c.copy(state = it))
         }

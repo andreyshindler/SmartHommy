@@ -65,6 +65,7 @@ fun describeTrigger(t: Trigger, devices: List<Device>): String = when (t) {
         val text = describeMatch(t, devices, asEvent = true)
         if (t.forMinutes > 0) "$text for ${describeOffset(t.forMinutes)}" else text
     }
+    is Trigger.Presence -> if (t.event == "arrive") "When the first person gets home" else "When the last person leaves"
 }
 
 fun describeCondition(c: Condition, devices: List<Device>): String = when (c) {
@@ -72,6 +73,7 @@ fun describeCondition(c: Condition, devices: List<Device>): String = when (c) {
     is Condition.TimeWindow -> "Between ${c.after} and ${c.before}"
     is Condition.OnDays -> describeDays(c.days).replaceFirstChar { it.uppercase() }
     is Condition.Sun -> if (c.state == "up") "While the sun is up" else "While it's dark"
+    is Condition.Presence -> if (c.state == "home") "While someone's home" else "While nobody's home"
 }
 
 /** The WHEN line of an automation card: its trigger, then its conditions. */

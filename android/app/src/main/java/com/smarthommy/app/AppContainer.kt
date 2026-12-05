@@ -3,7 +3,9 @@ package com.smarthommy.app
 import android.content.Context
 import com.smarthommy.app.data.AutomationsRepository
 import com.smarthommy.app.data.GoogleRepository
+import com.smarthommy.app.data.PresenceRepository
 import com.smarthommy.app.data.PushRepository
+import com.smarthommy.app.presence.GeofencePresence
 import com.smarthommy.app.push.FirebasePush
 import com.smarthommy.app.data.HomeRepository
 import com.smarthommy.app.data.IntegrationsRepository
@@ -54,6 +56,8 @@ class AppContainer(context: Context) {
     val google = GoogleRepository(::api)
     val firebase = FirebasePush(context)
     val push = PushRepository(::api, firebase)
+    val geofence = GeofencePresence(context)
+    val presence = PresenceRepository(::api, geofence)
 
     val live: LiveUpdates by lazy {
         LiveUpdates(
@@ -64,6 +68,10 @@ class AppContainer(context: Context) {
                 home.handleEvent(event)
                 // The next run time moves on after a run: re-read it.
                 automations.handleEvent(event)?.let { id -> scope.launch { automations.refreshAutomation(id) } }
+                // Someone got home or left: re-read who's home (only if the screen has loaded it).
+                if (event["type"]?.jsonPrimitive?.content == "presence.changed" && presence.state.value.status != null) {
+                    scope.launch { presence.load() }
+                }
                 if (event["type"]?.jsonPrimitive?.content == "integration.status") {
                     val id = event["integrationId"]?.jsonPrimitive?.content
                     val status = event["status"]?.jsonPrimitive?.content

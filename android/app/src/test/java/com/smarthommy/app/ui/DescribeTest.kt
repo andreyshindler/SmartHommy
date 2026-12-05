@@ -65,6 +65,8 @@ class DescribeTest {
             "Desk lamp turns off",
             describeTrigger(Trigger.DeviceState("d1", "on", "ne", JsonPrimitive(true)), devices),
         )
+        assertEquals("When the first person gets home", describeTrigger(Trigger.Presence("arrive"), devices))
+        assertEquals("When the last person leaves", describeTrigger(Trigger.Presence("leave"), devices))
         assertEquals(
             "Bedroom heater mode changes to off",
             describeTrigger(Trigger.DeviceState("d2", "mode", "eq", JsonPrimitive("off")), devices),
@@ -74,6 +76,8 @@ class DescribeTest {
     @Test
     fun conditions() {
         assertEquals("While it's dark", describeCondition(Condition.Sun("down"), devices))
+        assertEquals("While someone's home", describeCondition(Condition.Presence("home"), devices))
+        assertEquals("While nobody's home", describeCondition(Condition.Presence("away"), devices))
         assertEquals("Between 22:00 and 06:00", describeCondition(Condition.TimeWindow("22:00", "06:00"), devices))
         assertEquals("On Mon, Tue", describeCondition(Condition.OnDays(listOf(1, 2)), devices))
         assertEquals("Bedroom heater room temperature is below 18°", describeCondition(automations[2].conditions[0], devices))

@@ -12,6 +12,9 @@ import com.smarthommy.app.data.PushState
 import com.smarthommy.app.data.model.PushDevice
 import com.smarthommy.app.data.model.PushStatus
 import com.smarthommy.app.ui.notifications.NotificationsScreen
+import com.smarthommy.app.ui.presence.PresenceScreen
+import com.smarthommy.app.data.PresenceState
+import com.smarthommy.app.data.model.PresenceStatus
 import com.smarthommy.app.data.HomeState
 import com.smarthommy.app.data.IntegrationsState
 import com.smarthommy.app.data.TestData
@@ -179,7 +182,8 @@ class ScreenshotTest {
             google = GoogleState(loading = false, status = googleLinked),
             rooms = 3,
             push = PushState(loading = false, allowed = true, thisPhoneId = "p1", status = pushStatus),
-            onOpenGoogle = {}, onOpenRooms = {}, onOpenNotifications = {}, onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
+            presence = presenceState,
+            onOpenGoogle = {}, onOpenRooms = {}, onOpenNotifications = {}, onOpenPresence = {}, onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
         )
     }
 
@@ -277,6 +281,27 @@ class ScreenshotTest {
         NotificationsScreen(
             PushState(loading = false, allowed = true, thisPhoneId = "p1", status = pushStatus),
             canAsk = false, now = now, zone = london, onBack = {}, onAllow = {}, onTest = {}, onRemove = {},
+        )
+    }
+
+    private val presenceState = PresenceState(
+        loading = false, enabled = true, hasLocation = true, hasBackgroundLocation = true, phoneId = "p-me",
+        status = AppJson.decodeFromString<PresenceStatus>(TestData.PRESENCE_JSON),
+    )
+
+    @Test
+    fun presence() = capture("presence") {
+        PresenceScreen(
+            presenceState, homeSet = true, settingsLoaded = true, now = now, zone = london,
+            onBack = {}, onToggle = {}, onAllowAllTheTime = {}, onRemove = {},
+        )
+    }
+
+    @Test
+    fun presenceNeedsPermission() = capture("presence-permission") {
+        PresenceScreen(
+            presenceState.copy(hasBackgroundLocation = false), homeSet = true, settingsLoaded = true, now = now, zone = london,
+            onBack = {}, onToggle = {}, onAllowAllTheTime = {}, onRemove = {},
         )
     }
 }

@@ -101,6 +101,12 @@ object TestData {
     }"""
 
     /** GET /push when set up, with another phone already registered. */
+    /** GET /presence: this phone ("p-me") is away, another phone is home. */
+    const val PRESENCE_JSON = """{"anyoneHome": true, "phones": [
+      {"id": "p-me", "name": "Pixel 9", "home": false, "updatedAt": "2026-12-04T08:14:00Z"},
+      {"id": "p-sam", "name": "Sam's phone", "home": true, "updatedAt": "2026-12-04T11:02:00Z"}
+    ]}"""
+
     const val PUSH_JSON = """{
       "configured": true,
       "firebase": {"projectId": "smarthommy-push", "applicationId": "1:123:android:abc", "apiKey": "AIzaTest", "senderId": "123"},

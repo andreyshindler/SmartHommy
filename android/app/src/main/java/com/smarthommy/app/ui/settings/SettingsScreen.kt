@@ -21,7 +21,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import com.smarthommy.app.data.GoogleState
+import com.smarthommy.app.data.PresenceState
 import com.smarthommy.app.data.PushState
+import com.smarthommy.app.ui.presence.summary as presenceSummary
 import com.smarthommy.app.ui.notifications.summary as pushSummary
 import com.smarthommy.app.data.model.HomeSettings
 import com.smarthommy.app.ui.google.summary
@@ -57,7 +59,13 @@ import com.smarthommy.app.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsRoute(onOpenGoogle: () -> Unit, onOpenRooms: () -> Unit, onOpenNotifications: () -> Unit, onMessage: suspend (String) -> Unit) {
+fun SettingsRoute(
+    onOpenGoogle: () -> Unit,
+    onOpenRooms: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenPresence: () -> Unit,
+    onMessage: suspend (String) -> Unit,
+) {
     val container = appContainer()
     val session by container.session.state.collectAsStateWithLifecycle()
     val live by container.live.status.collectAsStateWithLifecycle()
@@ -65,6 +73,7 @@ fun SettingsRoute(onOpenGoogle: () -> Unit, onOpenRooms: () -> Unit, onOpenNotif
     val google by container.google.state.collectAsStateWithLifecycle()
     val homeState by container.home.state.collectAsStateWithLifecycle()
     val push by container.push.state.collectAsStateWithLifecycle()
+    val presence by container.presence.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         launch { container.google.refresh() }
@@ -84,11 +93,24 @@ fun SettingsRoute(onOpenGoogle: () -> Unit, onOpenRooms: () -> Unit, onOpenNotif
         onOpenRooms = onOpenRooms,
         push = push,
         onOpenNotifications = onOpenNotifications,
+        presence = presence,
+        onOpenPresence = onOpenPresence,
         onTimeZone = { tz -> scope.launch { container.automations.setTimeZone(tz)?.let { onMessage(it) } } },
-        onLocation = { lat, lon -> scope.launch { container.automations.setLocation(lat, lon)?.let { onMessage(it) } } },
+        onLocation = { lat, lon ->
+            scope.launch {
+                val failed = container.automations.setLocation(lat, lon)
+                if (failed != null) {
+                    onMessage(failed)
+                } else if (lat != null && lon != null) {
+                    // Home moved: move the circle arrive & leave watches.
+                    container.presence.refresh(lat to lon)
+                }
+            }
+        },
         onSignOut = {
             container.scope.launch {
                 container.push.unregisterThisPhone()
+                if (presence.enabled) container.presence.disable()
                 container.session.logout()
             }
         },
@@ -108,6 +130,8 @@ fun SettingsScreen(
     onOpenRooms: () -> Unit,
     push: PushState,
     onOpenNotifications: () -> Unit,
+    presence: PresenceState,
+    onOpenPresence: () -> Unit,
     onTimeZone: (String) -> Unit,
     onLocation: (Double?, Double?) -> Unit,
     onSignOut: () -> Unit,
@@ -147,7 +171,7 @@ fun SettingsScreen(
             }
         }
         Text(
-            "Schedules follow this time zone. The location is only used to work out sunrise and sunset, on your server.",
+            "Schedules follow this time zone. The location is used for sunrise and sunset, and as the center of home for arrive & leave.",
             style = MaterialTheme.typography.bodySmall,
             color = Palette.Muted,
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -158,6 +182,8 @@ fun SettingsScreen(
                 Line("Google Assistant", google.summary(), onClick = onOpenGoogle, clickLabel = "Open Google Assistant settings")
                 HorizontalDivider(color = Palette.Border)
                 Line("Notifications", push.pushSummary(), onClick = onOpenNotifications, clickLabel = "Open notification settings")
+                HorizontalDivider(color = Palette.Border)
+                Line("Arrive & leave", presence.presenceSummary(), onClick = onOpenPresence, clickLabel = "Open arrive and leave settings")
             }
         }
         SectionLabel("Account", Modifier.padding(top = 12.dp))

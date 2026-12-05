@@ -64,6 +64,10 @@ sealed interface Trigger {
         override val value: JsonPrimitive,
         val forMinutes: Int = 0,
     ) : Trigger, StateMatch
+
+    /** "arrive": the first person gets home; "leave": the last one goes. */
+    @Serializable @SerialName("presence")
+    data class Presence(val event: String) : Trigger
 }
 
 /** "Device X's attribute <op> value", shared by device triggers and state conditions. */
@@ -93,6 +97,10 @@ sealed interface Condition {
 
     @Serializable @SerialName("sun")
     data class Sun(@SerialName("is") val state: String) : Condition
+
+    /** "home": someone is home; "away": nobody is. */
+    @Serializable @SerialName("presence")
+    data class Presence(@SerialName("is") val state: String) : Condition
 }
 
 @Serializable
