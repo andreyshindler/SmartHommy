@@ -52,6 +52,8 @@ export const triggerSchema = z.discriminatedUnion('type', [
     /** Only fire once the state has held this long ("no motion for 10 minutes"). */
     forMinutes: z.number().int().min(0).max(1440).default(0),
   }),
+  /** The first person gets home (arrive) or the last one leaves (leave), from the phones' geofences. */
+  z.object({ type: z.literal('presence'), event: z.enum(['arrive', 'leave']) }),
 ]);
 
 export const conditionSchema = z.discriminatedUnion('type', [
@@ -60,6 +62,8 @@ export const conditionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('time'), after: hm, before: hm }),
   z.object({ type: z.literal('days'), days: days.min(1) }),
   z.object({ type: z.literal('sun'), is: z.enum(['up', 'down']) }),
+  /** Someone is home, or nobody is. Never holds while no phone reports. */
+  z.object({ type: z.literal('presence'), is: z.enum(['home', 'away']) }),
 ]);
 
 export const deviceActionSchema = z.object({ deviceId: z.string().uuid(), command: commandSchema });

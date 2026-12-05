@@ -13,6 +13,8 @@ export type HomeEvent =
   | { type: 'device.removed'; deviceId: string }
   /** Any room added, renamed, reordered or removed: the full list, in order. */
   | { type: 'rooms.changed'; rooms: Room[] }
+  /** A phone reported arriving or leaving. `anyoneHome` is null while no phone reports. */
+  | { type: 'presence.changed'; anyoneHome: boolean | null; wasAnyoneHome: boolean | null; phone: { id: string; name: string; home: boolean } }
   | {
       type: 'scene.ran';
       sceneId: string;

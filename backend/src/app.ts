@@ -28,6 +28,8 @@ import { GoogleService } from './google/service.js';
 import { FcmClient, type FirebaseAppConfig } from './push/firebase.js';
 import { PushService } from './services/push.js';
 import { pushRoutes } from './routes/push.js';
+import { PresenceService } from './services/presence.js';
+import { presenceRoutes } from './routes/presence.js';
 
 export interface AppOptions {
   db: Db;
@@ -57,6 +59,7 @@ export interface AppOptions {
 
 export interface Services {
   push: PushService;
+  presence: PresenceService;
   bus: EventBus;
   auth: AuthService;
   devices: DeviceService;
@@ -83,6 +86,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const settings = new SettingsService(opts.db, opts.defaultTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const scenes = new SceneService(opts.db, bus, devices);
   const rooms = new RoomService(opts.db, bus);
+  const presence = new PresenceService(opts.db, bus);
   const push = new PushService(
     opts.db,
     opts.push ? new FcmClient(opts.push.firebase.projectId, opts.push.serviceAccount, opts.push.fetch) : null,
@@ -110,8 +114,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     rooms,
     integrations: new IntegrationManager(opts.db, new SecretBox(opts.secretsKey), bus, devices, app.log, opts.integrations),
     scenes,
-    automations: new AutomationService(opts.db, bus, devices, scenes, settings, app.log, push),
+    automations: new AutomationService(opts.db, bus, devices, scenes, settings, app.log, push, presence),
     push,
+    presence,
     settings,
     google,
   };
@@ -156,6 +161,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       await api.register(automationRoutes);
       await api.register(googleApiRoutes);
       await api.register(pushRoutes);
+      await api.register(presenceRoutes);
     },
     { prefix: '/api/v1' },
   );

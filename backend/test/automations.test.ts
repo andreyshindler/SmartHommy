@@ -328,3 +328,96 @@ describe('running', () => {
     expect((await api('PATCH', '/settings', { latitude: 52 })).status).toBe(400);
   });
 });
+
+describe('arrive and leave home', () => {
+  const PHONE_A = '11111111-1111-4111-8111-111111111111';
+  const PHONE_B = '22222222-2222-4222-8222-222222222222';
+  const report = (phone: string, home: boolean, name = phone === PHONE_A ? 'Alex' : 'Sam') =>
+    app.inject({ method: 'PUT', url: `/api/v1/presence/phones/${phone}`, headers: auth, payload: { name, home } });
+
+  beforeEach(async () => {
+    await db.query('DELETE FROM presence');
+  });
+
+  it('tracks who is home', async () => {
+    expect((await api('GET', '/presence')).body).toEqual({ anyoneHome: null, phones: [] });
+    const res = await report(PHONE_A, true);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ anyoneHome: true, phones: [{ id: PHONE_A, name: 'Alex', home: true }] });
+    await report(PHONE_B, false);
+    expect((await api('GET', '/presence')).body.anyoneHome).toBe(true);
+    await report(PHONE_A, false);
+    expect((await api('GET', '/presence')).body.anyoneHome).toBe(false);
+
+    expect((await app.inject({ method: 'PUT', url: '/api/v1/presence/phones/not-a-uuid', headers: auth, payload: { name: 'x', home: true } })).statusCode).toBe(400);
+    expect((await api('DELETE', `/presence/phones/${PHONE_B}`)).body.phones).toHaveLength(1);
+    expect((await api('DELETE', `/presence/phones/${PHONE_B}`)).status).toBe(404);
+  });
+
+  it('"arrive" runs when the first person gets home, "leave" when the last one goes', async () => {
+    const arrive = await create({ name: 'Welcome', trigger: { type: 'presence', event: 'arrive' }, actions: [on(id.hall!)] });
+    await create({ name: 'Bye', trigger: { type: 'presence', event: 'leave' }, actions: [on(id.lamp!, false)] });
+    // Nobody reports yet: the app says why it can't run.
+    expect(arrive.problems).toEqual(['No phone reports arriving and leaving yet. Turn it on in the app: Settings → Arrive & leave.']);
+
+    // Presence becoming known isn't an arrival.
+    await report(PHONE_A, true);
+    await report(PHONE_B, true);
+    await engine.idle();
+    expect(sent()).toEqual([]);
+
+    // One of two leaves: still someone home.
+    await report(PHONE_A, false);
+    await engine.idle();
+    expect(sent()).toEqual([]);
+    // The last one leaves.
+    await report(PHONE_B, false);
+    await engine.idle();
+    expect(sent()).toEqual(['lamp:{"on":false}']);
+    // Reporting the same again changes nothing.
+    await report(PHONE_B, false);
+    await engine.idle();
+    expect(sent()).toHaveLength(1);
+
+    await report(PHONE_A, true);
+    await engine.idle();
+    expect(sent()).toEqual(['lamp:{"on":false}', 'hall:{"on":true}']);
+    // A second person arriving isn't "the first".
+    await report(PHONE_B, true);
+    await engine.idle();
+    expect(sent()).toHaveLength(2);
+    expect((await api('GET', `/automations/${arrive.id}`)).body.problems).toEqual([]);
+  });
+
+  it('removing a phone is not a departure', async () => {
+    await create({ trigger: { type: 'presence', event: 'leave' } });
+    await report(PHONE_A, true);
+    await api('DELETE', `/presence/phones/${PHONE_A}`);
+    await engine.idle();
+    expect(sent()).toEqual([]);
+  });
+
+  it('"someone home" and "nobody home" conditions', async () => {
+    await create({
+      name: 'Motion while away',
+      trigger: { type: 'device', deviceId: id.pir, attribute: 'motion', op: 'eq', value: true },
+      conditions: [{ type: 'presence', is: 'away' }],
+    });
+    // Unknown presence: the condition doesn't hold.
+    await motion(true);
+    await engine.idle();
+    await motion(false);
+    expect(sent()).toEqual([]);
+
+    await report(PHONE_A, true);
+    await motion(true);
+    await engine.idle();
+    await motion(false);
+    expect(sent()).toEqual([]);
+
+    await report(PHONE_A, false);
+    await motion(true);
+    await engine.idle();
+    expect(sent()).toEqual(['hall:{"on":true}']);
+  });
+});

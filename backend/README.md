@@ -114,7 +114,9 @@ Access tokens last 15 minutes. Refresh tokens last 30 days, can be used once, an
 | `GET /api/v1/push` | whether push notifications are set up, the app's Firebase settings, the phones that get them |
 | `POST /api/v1/push/devices` `{token, name}`, `POST /api/v1/push/devices/unregister` `{token}`, `DELETE /api/v1/push/devices/:id` | a phone turns notifications on or off; remove another phone |
 | `POST /api/v1/push/test` | send a test notification to every phone |
-| `GET /api/v1/ws` (WebSocket) | live events: `device.state`, `device.added`, `device.updated`, `device.removed`, `rooms.changed`, `integration.status`, `scene.ran`, `automation.ran` |
+| `GET /api/v1/presence` | who's home: `anyoneHome` (null while no phone reports) and each phone |
+| `PUT /api/v1/presence/phones/:id` `{name, home}`, `DELETE /api/v1/presence/phones/:id` | a phone (its own UUID) reports arriving or leaving; stop counting a phone |
+| `GET /api/v1/ws` (WebSocket) | live events: `device.state`, `device.added`, `device.updated`, `device.removed`, `rooms.changed`, `presence.changed`, `integration.status`, `scene.ran`, `automation.ran` |
 
 Commands per capability:
 
@@ -148,11 +150,13 @@ An automation has one trigger, optional conditions (all must hold) and actions t
   "trigger": {"type": "device", "deviceId": "<uuid>", "attribute": "motion", "op": "eq", "value": true, "forMinutes": 0},
   //  or {"type": "time", "at": "07:00", "days": [1,2,3,4,5]}            days: 0 = Sunday … 6 = Saturday; omit for every day
   //  or {"type": "sun", "event": "sunset", "offsetMinutes": -15, "days": [...]}
+  //  or {"type": "presence", "event": "arrive"}                         first person home; "leave": last person out
   "conditions": [
     {"type": "sun", "is": "down"},
     {"type": "time", "after": "22:00", "before": "06:00"}           // wraps past midnight
     //  {"type": "days", "days": [0,6]}
     //  {"type": "state", "deviceId": "<uuid>", "attribute": "ambient", "op": "lt", "value": 18}
+    //  {"type": "presence", "is": "away"}                            nobody home ("home": someone is)
   ],
   "actions": [
     {"type": "device", "deviceId": "<uuid>", "command": {"capability": "Brightness", "params": {"brightness": 30}}},
@@ -164,6 +168,8 @@ An automation has one trigger, optional conditions (all must hold) and actions t
 ```
 
 Attributes for device triggers and state conditions: `on`, `brightness`, `kelvin`, `position`, `locked`, `mode`, `target`, `ambient`, `online`, and the sensor kinds `temperature` (falls back to a thermostat's `ambient`), `humidity`, `pm25`, `power`, `motion`, `contact`, `battery`. `op` is `eq`, `ne`, `gt` or `lt`.
+
+**Arrive and leave** come from the phones: the app watches a circle around the home location (Android geofencing) and reports crossing it to `PUT /presence/phones/:id`. "Arrive" runs when the first person gets home, "leave" when the last one goes. Neither runs when presence first becomes known, nor when a phone is removed. Presence conditions don't hold while no phone reports.
 
 A device trigger fires when the device changes *into* the matching state (with `forMinutes`, once it has stayed there that long), not on every report while it matches. Sunrise and sunset need the home location (`PATCH /settings`). An automation that has run 20 times in the last 10 minutes is skipped (and the skip logged once) until older runs age out, so one whose actions trigger it again can't loop.
 

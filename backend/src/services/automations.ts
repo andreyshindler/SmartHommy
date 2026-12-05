@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { FastifyBaseLogger } from 'fastify';
 import type { PushService } from './push.js';
+import type { PresenceService } from './presence.js';
 import type { z } from 'zod';
 import type { Db } from '../db/db.js';
 import type { EventBus, HomeEvent } from '../core/events.js';
@@ -115,6 +116,7 @@ export class AutomationService {
     private readonly settingsService: SettingsService,
     private readonly log: FastifyBaseLogger,
     private readonly push?: PushService,
+    private readonly presence?: PresenceService,
   ) {
     scenes.usedBy = async (sceneId) =>
       (await this.list()).filter((a) => a.actions.some((x) => x.type === 'scene' && x.sceneId === sceneId)).map((a) => a.name);
@@ -209,6 +211,8 @@ export class AutomationService {
         : (await this.push.devices()).length === 0
           ? 'Sends a notification, but no phone has notifications turned on.'
           : null;
+    const usesPresence = (a: Automation) => a.trigger.type === 'presence' || a.conditions.some((c) => c.type === 'presence');
+    const nobodyReports = list.some(usesPresence) && (await this.presence?.anyoneHome()) == null;
     const now = this.now();
     return list.map((a) => {
       const problems: string[] = [];
@@ -217,6 +221,7 @@ export class AutomationService {
       if (referencedDevices(a).some((id) => !deviceIds.has(id))) problems.push('Uses a device that is no longer connected.');
       if (a.actions.some((x) => x.type === 'scene' && !sceneIds.has(x.sceneId))) problems.push('Uses a scene that was deleted.');
       if (pushProblem && a.actions.some((x) => x.type === 'notify')) problems.push(pushProblem);
+      if (nobodyReports && usesPresence(a)) problems.push('No phone reports arriving and leaving yet. Turn it on in the app: Settings → Arrive & leave.');
       const next = a.enabled ? nextRun(a.trigger, now, settings) : null;
       return { ...a, nextRunAt: next?.toISOString() ?? null, problems };
     });
@@ -301,8 +306,18 @@ export class AutomationService {
   }
 
   private onEvent(e: HomeEvent): void {
+    if (e.type === 'presence.changed') return this.onPresence(e.wasAnyoneHome, e.anyoneHome);
     if (e.type !== 'device.state' && e.type !== 'device.updated' && e.type !== 'device.added') return;
     this.onDevice(e.device);
+  }
+
+  /** "Arrive" when the first person gets home, "leave" when the last one goes; not when presence first becomes known. */
+  private onPresence(was: boolean | null, now: boolean | null): void {
+    const event = was === false && now === true ? 'arrive' : was === true && now === false ? 'leave' : null;
+    if (!event) return;
+    for (const a of this.enabled) {
+      if (a.trigger.type === 'presence' && a.trigger.event === event) this.track(this.fire(a, 'trigger'));
+    }
   }
 
   private onDevice(device: Device): void {
@@ -364,6 +379,11 @@ export class AutomationService {
         case 'sun': {
           if (settings.latitude === null || settings.longitude === null) return false;
           if (isSunUp(now, settings.latitude, settings.longitude) !== (c.is === 'up')) return false;
+          break;
+        }
+        case 'presence': {
+          const home = (await this.presence?.anyoneHome()) ?? null;
+          if (home === null || home !== (c.is === 'home')) return false;
           break;
         }
       }
@@ -470,7 +490,7 @@ export class AutomationService {
 
 /** Next time a time or sun trigger fires after [after], or null (device triggers, no location). */
 export function nextRun(trigger: Trigger, after: Date, settings: HomeSettings): Date | null {
-  if (trigger.type === 'device') return null;
+  if (trigger.type === 'device' || trigger.type === 'presence') return null;
   const tz = settings.timeZone;
   const today = localTime(after, tz);
   const dayOk = (at: Date) => !trigger.days?.length || trigger.days.includes(localTime(at, tz).weekday);
