@@ -93,7 +93,8 @@ Access tokens last 15 minutes. Refresh tokens last 30 days, can be used once, an
 | `GET /api/v1/devices/:id` | one device |
 | `PATCH /api/v1/devices/:id` `{name?, roomId?, favourite?}` | rename (`null` restores the vendor name), move, favourite |
 | `POST /api/v1/devices/:id/commands` | e.g. `{"capability":"Brightness","params":{"brightness":40}}` → updated device |
-| `GET/POST /api/v1/rooms`, `PATCH/DELETE /api/v1/rooms/:id` | rooms |
+| `GET/POST /api/v1/rooms`, `PATCH/DELETE /api/v1/rooms/:id` | rooms (new ones go last; deleting one leaves its devices without a room) |
+| `PUT /api/v1/rooms/order` `{ids}` | put the rooms in this order (every room, once each) |
 | `GET /api/v1/integrations` | connected integrations (secrets masked), with live `health` (e.g. whether instant updates are connected) |
 | `GET /api/v1/integrations/available` | plugins and the JSON Schema for each one's connect form |
 | `POST /api/v1/integrations/:id/connect` | connect, or update credentials |
@@ -110,7 +111,7 @@ Access tokens last 15 minutes. Refresh tokens last 30 days, can be used once, an
 | `POST /api/v1/google/sync` | ask Google to re-read the device list now |
 | `DELETE /api/v1/google/link` | unlink Google |
 | `GET/POST /oauth/authorize`, `POST /oauth/token`, `POST /google/fulfillment` | called by Google, not the app (see "Google Assistant") |
-| `GET /api/v1/ws` (WebSocket) | live events: `device.state`, `device.added`, `device.updated`, `device.removed`, `integration.status`, `scene.ran`, `automation.ran` |
+| `GET /api/v1/ws` (WebSocket) | live events: `device.state`, `device.added`, `device.updated`, `device.removed`, `rooms.changed`, `integration.status`, `scene.ran`, `automation.ran` |
 
 Commands per capability:
 

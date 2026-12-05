@@ -98,7 +98,10 @@ export class GoogleService {
     this.unsubscribe?.();
     const offBus = this.bus.subscribe((e) => {
       if (e.type === 'device.state') void this.queueState(e.device);
-      else if (e.type === 'device.added' || e.type === 'device.removed' || e.type === 'device.updated') this.scheduleSync();
+      else if (e.type === 'device.added' || e.type === 'device.removed' || e.type === 'device.updated' || e.type === 'rooms.changed') {
+        // Room names are Google's room hints.
+        this.scheduleSync();
+      }
     });
     const offScenes = this.scenes.onChange(() => this.scheduleSync());
     this.unsubscribe = () => {

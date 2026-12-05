@@ -55,12 +55,13 @@ import com.smarthommy.app.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsRoute(onOpenGoogle: () -> Unit, onMessage: suspend (String) -> Unit) {
+fun SettingsRoute(onOpenGoogle: () -> Unit, onOpenRooms: () -> Unit, onMessage: suspend (String) -> Unit) {
     val container = appContainer()
     val session by container.session.state.collectAsStateWithLifecycle()
     val live by container.live.status.collectAsStateWithLifecycle()
     val automations by container.automations.state.collectAsStateWithLifecycle()
     val google by container.google.state.collectAsStateWithLifecycle()
+    val homeState by container.home.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         launch { container.google.refresh() }
@@ -74,7 +75,9 @@ fun SettingsRoute(onOpenGoogle: () -> Unit, onMessage: suspend (String) -> Unit)
         version = BuildConfig.VERSION_NAME,
         home = automations.settings,
         google = google,
+        rooms = if (homeState.loading && homeState.rooms.isEmpty()) null else homeState.rooms.size,
         onOpenGoogle = onOpenGoogle,
+        onOpenRooms = onOpenRooms,
         onTimeZone = { tz -> scope.launch { container.automations.setTimeZone(tz)?.let { onMessage(it) } } },
         onLocation = { lat, lon -> scope.launch { container.automations.setLocation(lat, lon)?.let { onMessage(it) } } },
         onSignOut = { container.scope.launch { container.session.logout() } },
@@ -89,7 +92,9 @@ fun SettingsScreen(
     version: String,
     home: HomeSettings?,
     google: GoogleState,
+    rooms: Int?,
     onOpenGoogle: () -> Unit,
+    onOpenRooms: () -> Unit,
     onTimeZone: (String) -> Unit,
     onLocation: (Double?, Double?) -> Unit,
     onSignOut: () -> Unit,
@@ -108,6 +113,13 @@ fun SettingsScreen(
         SectionLabel("Home")
         Card {
             Column(Modifier.padding(horizontal = 16.dp)) {
+                Line(
+                    "Rooms",
+                    when (rooms) { null -> "…"; 0 -> "Add"; 1 -> "1 room"; else -> "$rooms rooms" },
+                    onClick = onOpenRooms,
+                    clickLabel = "Edit rooms",
+                )
+                HorizontalDivider(color = Palette.Border)
                 Line("Time zone", home?.timeZone ?: "…", onClick = home?.let { { editTimeZone = true } })
                 HorizontalDivider(color = Palette.Border)
                 Line(

@@ -18,7 +18,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -86,10 +89,8 @@ class HomeRepository(private val api: () -> ApiService) {
     suspend fun setFavourite(deviceId: String, favourite: Boolean) = patch(deviceId, buildJsonObject { put("favourite", favourite) })
 
     suspend fun createRoom(name: String): Room? = try {
-        val room = api().createRoom(buildJsonObject {
-            put("name", name.trim())
-            put("sortOrder", _state.value.rooms.size)
-        })
+        // The server puts new rooms last.
+        val room = api().createRoom(buildJsonObject { put("name", name.trim()) })
         _state.update { it.copy(rooms = it.rooms + room) }
         room
     } catch (e: CancellationException) {
@@ -97,6 +98,74 @@ class HomeRepository(private val api: () -> ApiService) {
     } catch (e: Exception) {
         _messages.tryEmit(e.userMessage())
         null
+    }
+
+    /**
+     * Creates or updates a room and makes [deviceIds] exactly the devices in it:
+     * devices ticked move in (from wherever they were), devices unticked move out.
+     */
+    suspend fun saveRoom(id: String?, name: String, icon: String?, deviceIds: Set<String>): Failure = try {
+        val body = buildJsonObject {
+            put("name", name.trim())
+            if (icon == null) put("icon", JsonNull) else put("icon", icon)
+        }
+        val room = if (id == null) api().createRoom(body) else api().updateRoom(id, body)
+        _state.update { s ->
+            s.copy(rooms = if (s.rooms.any { it.id == room.id }) s.rooms.map { if (it.id == room.id) room else it } else s.rooms + room)
+        }
+        var failed = 0
+        for (device in _state.value.devices) {
+            val target = when {
+                device.id in deviceIds && device.roomId != room.id -> room.id
+                device.id !in deviceIds && device.roomId == room.id -> null
+                else -> continue
+            }
+            try {
+                replace(api().updateDevice(device.id, buildJsonObject { if (target == null) put("roomId", JsonNull) else put("roomId", target) }))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed++
+            }
+        }
+        if (failed == 0) null else "Saved, but $failed ${if (failed == 1) "device" else "devices"} didn't move. Try again."
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.userMessage()
+    }
+
+    /** Deletes a room; its devices stay, without a room. */
+    suspend fun deleteRoom(id: String): Failure = try {
+        val response = api().deleteRoom(id)
+        if (!response.isSuccessful) throw retrofit2.HttpException(response)
+        _state.update { s -> s.withRooms(s.rooms.filterNot { it.id == id }) }
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        "Couldn't delete the room: ${e.userMessage()}"
+    }
+
+    /** Moves a room one place up (-1) or down (+1); shown at once, put back if the server refuses. */
+    suspend fun moveRoom(id: String, by: Int): Failure {
+        val before = _state.value.rooms
+        val from = before.indexOfFirst { it.id == id }
+        val to = from + by
+        if (from < 0 || to !in before.indices) return null
+        val reordered = before.toMutableList().apply { add(to, removeAt(from)) }
+            .mapIndexed { i, r -> r.copy(sortOrder = i) }
+        _state.update { it.copy(rooms = reordered) }
+        return try {
+            val saved = api().reorderRooms(buildJsonObject { put("ids", JsonArray(reordered.map { JsonPrimitive(it.id) })) }).rooms
+            _state.update { it.withRooms(saved) }
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(rooms = before) }
+            "Couldn't move the room: ${e.userMessage()}"
+        }
     }
 
     private suspend fun patch(deviceId: String, body: JsonObject) {
@@ -115,6 +184,10 @@ class HomeRepository(private val api: () -> ApiService) {
             "device.state", "device.added", "device.updated" -> {
                 val device = event["device"]?.let { runCatching { AppJson.decodeFromJsonElement(Device.serializer(), it) }.getOrNull() }
                 if (device != null) replace(device, addIfMissing = true)
+            }
+            "rooms.changed" -> {
+                val rooms = event["rooms"]?.let { runCatching { AppJson.decodeFromJsonElement(RoomsListSerializer, it) }.getOrNull() } ?: return
+                _state.update { it.withRooms(rooms) }
             }
             "device.removed" -> {
                 val id = event["deviceId"]?.jsonPrimitive?.content ?: return
@@ -147,6 +220,14 @@ class HomeRepository(private val api: () -> ApiService) {
     }
 
     private fun sorted(devices: List<Device>) = devices.sortedBy { it.name.lowercase() }
+}
+
+private val RoomsListSerializer = ListSerializer(Room.serializer())
+
+/** New room list; devices whose room is gone are left without one, as the server does. */
+private fun HomeState.withRooms(rooms: List<Room>): HomeState {
+    val ids = rooms.map { it.id }.toSet()
+    return copy(rooms = rooms, devices = devices.map { if (it.roomId != null && it.roomId !in ids) it.copy(roomId = null) else it })
 }
 
 /** Same aggregation as the server's GET /home summary, recomputed as live events arrive. */

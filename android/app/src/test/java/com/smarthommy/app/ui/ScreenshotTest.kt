@@ -31,6 +31,9 @@ import com.smarthommy.app.ui.automations.SceneDraft
 import com.smarthommy.app.ui.automations.SceneEditorScreen
 import com.smarthommy.app.ui.device.DeviceScreen
 import com.smarthommy.app.ui.google.GoogleScreen
+import com.smarthommy.app.ui.rooms.RoomDraft
+import com.smarthommy.app.ui.rooms.RoomEditorScreen
+import com.smarthommy.app.ui.rooms.RoomsScreen
 import com.smarthommy.app.ui.home.HomeScreen
 import com.smarthommy.app.ui.integrations.ConnectScreen
 import com.smarthommy.app.ui.integrations.ConnectUiState
@@ -170,7 +173,8 @@ class ScreenshotTest {
             "https://home.example.com", "me", LiveStatus.Live, "0.1.0",
             home = AppJson.decodeFromString<HomeSettings>(TestData.SETTINGS_JSON),
             google = GoogleState(loading = false, status = googleLinked),
-            onOpenGoogle = {}, onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
+            rooms = 3,
+            onOpenGoogle = {}, onOpenRooms = {}, onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
         )
     }
 
@@ -241,6 +245,21 @@ class ScreenshotTest {
             )),
             automationDevices, rooms, scenes, now = now, zone = london,
             onBack = {}, onRetry = {}, onCopy = { _, _ -> }, onDeviceVisible = { _, _ -> }, onSceneVisible = { _, _ -> }, onSync = {}, onUnlink = {},
+        )
+    }
+
+    private val iconRooms = listOf(Room("r1", "Bedroom", "bed"), Room("r2", "Living room", "sofa"), Room("r3", "Kitchen", "kitchen"))
+
+    @Test
+    fun rooms() = capture("rooms") {
+        RoomsScreen(HomeState(loading = false, rooms = iconRooms, devices = automationDevices), {}, {}, { _, _ -> })
+    }
+
+    @Test
+    fun roomEditor() = capture("room-editor") {
+        RoomEditorScreen(
+            EditorUi(RoomDraft("Living room", "sofa", setOf("d1", "d3", "d6")), isNew = false),
+            "r2", automationDevices, iconRooms, {}, {}, {}, {},
         )
     }
 }

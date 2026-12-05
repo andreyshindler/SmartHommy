@@ -8,6 +8,7 @@ const createBody = z.object({
   sortOrder: z.number().int().optional(),
 });
 const updateBody = createBody.partial().strict();
+const orderBody = z.object({ ids: z.array(z.string().uuid()).max(500) });
 
 export const roomRoutes: FastifyPluginAsync = async (app) => {
   const { rooms } = app.services;
@@ -15,6 +16,8 @@ export const roomRoutes: FastifyPluginAsync = async (app) => {
   app.get('/rooms', async () => ({ rooms: await rooms.list() }));
 
   app.post('/rooms', async (req, reply) => reply.status(201).send(await rooms.create(createBody.parse(req.body))));
+
+  app.put('/rooms/order', async (req) => ({ rooms: await rooms.reorder(orderBody.parse(req.body).ids) }));
 
   app.patch('/rooms/:id', async (req) => rooms.update(idParams.parse(req.params).id, updateBody.parse(req.body)));
 

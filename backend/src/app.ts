@@ -76,7 +76,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const devices = new DeviceService(opts.db, bus);
   const settings = new SettingsService(opts.db, opts.defaultTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const scenes = new SceneService(opts.db, bus, devices);
-  const rooms = new RoomService(opts.db);
+  const rooms = new RoomService(opts.db, bus);
   const g = opts.google;
   const google = g
     ? new GoogleService(

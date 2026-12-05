@@ -506,6 +506,15 @@ describe('Google voice control', () => {
       expect(syncs()).toEqual([{ url: 'https://homegraph.googleapis.com/v1/devices:requestSync', body: { agentUserId: AGENT_USER_ID, async: true } }]);
       await app.services.devices.update(id.lamp!, { name: null });
 
+      // A renamed room changes the room hint.
+      const room = await app.services.rooms.create({ name: 'Study' });
+      await settle();
+      homegraph.length = 0;
+      await app.services.rooms.update(room.id, { name: 'Office' });
+      await settle();
+      expect(syncs()).toHaveLength(1);
+      await app.services.rooms.remove(room.id);
+
       const manual = await app.inject({ method: 'POST', url: '/api/v1/google/sync', headers: auth });
       expect(manual.statusCode).toBe(200);
     });

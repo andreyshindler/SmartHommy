@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { Device } from './model.js';
+import type { Device, Room } from './model.js';
 
 /**
  * In-process event bus. SmartHommy runs as a single process for a single
@@ -11,6 +11,8 @@ export type HomeEvent =
   | { type: 'device.added'; device: Device }
   | { type: 'device.updated'; device: Device }
   | { type: 'device.removed'; deviceId: string }
+  /** Any room added, renamed, reordered or removed: the full list, in order. */
+  | { type: 'rooms.changed'; rooms: Room[] }
   | {
       type: 'scene.ran';
       sceneId: string;

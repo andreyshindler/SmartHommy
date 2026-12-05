@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -242,6 +242,42 @@ describe('rooms and home summary', () => {
     await app.inject({ method: 'DELETE', url: `/api/v1/rooms/${roomId}`, headers: auth });
     const after = await devicesByExternal();
     expect(after.th1.roomId).toBeNull();
+  });
+});
+
+describe('room editing', () => {
+  it('adds rooms last, reorders them and tells live clients', async () => {
+    const events: any[] = [];
+    const off = app.services.bus.subscribe((e) => events.push(e));
+    const create = async (name: string) =>
+      (await app.inject({ method: 'POST', url: '/api/v1/rooms', headers: auth, payload: { name } })).json();
+    const kitchen = await create('Kitchen');
+    const bedroom = await create('Bedroom');
+    const hall = await create('Hall');
+    expect([kitchen.sortOrder, bedroom.sortOrder, hall.sortOrder]).toEqual([0, 1, 2]);
+
+    const order = await app.inject({ method: 'PUT', url: '/api/v1/rooms/order', headers: auth, payload: { ids: [hall.id, kitchen.id, bedroom.id] } });
+    expect(order.statusCode).toBe(200);
+    expect(order.json().rooms.map((r: any) => r.name)).toEqual(['Hall', 'Kitchen', 'Bedroom']);
+    const listed = await app.inject({ method: 'GET', url: '/api/v1/rooms', headers: auth });
+    expect(listed.json().rooms.map((r: any) => r.name)).toEqual(['Hall', 'Kitchen', 'Bedroom']);
+
+    // Every room, once each.
+    for (const ids of [[hall.id, kitchen.id], [hall.id, hall.id, kitchen.id], [hall.id, kitchen.id, bedroom.id, randomUUID()]]) {
+      const bad = await app.inject({ method: 'PUT', url: '/api/v1/rooms/order', headers: auth, payload: { ids } });
+      expect(bad.statusCode).toBe(400);
+    }
+
+    await app.inject({ method: 'PATCH', url: `/api/v1/rooms/${kitchen.id}`, headers: auth, payload: { name: 'Kitchen & dining', icon: 'kitchen' } });
+    await app.inject({ method: 'DELETE', url: `/api/v1/rooms/${hall.id}`, headers: auth });
+    off();
+
+    const changes = events.filter((e) => e.type === 'rooms.changed');
+    expect(changes).toHaveLength(6);
+    expect(changes.at(-1).rooms.map((r: any) => [r.name, r.icon])).toEqual([
+      ['Kitchen & dining', 'kitchen'],
+      ['Bedroom', null],
+    ]);
   });
 });
 

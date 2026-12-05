@@ -235,17 +235,25 @@ interface RoomRow {
 const toRoom = (r: RoomRow): Room => ({ id: r.id, name: r.name, icon: r.icon, sortOrder: r.sort_order });
 
 export class RoomService {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly bus?: EventBus,
+  ) {}
 
   async list(): Promise<Room[]> {
     return (await this.db.query<RoomRow>('SELECT * FROM rooms ORDER BY sort_order, name')).map(toRoom);
   }
 
   async create(input: { name: string; icon?: string | null; sortOrder?: number }): Promise<Room> {
+    // New rooms go last unless placed explicitly.
+    const sortOrder =
+      input.sortOrder ??
+      ((await this.db.query<{ next: number }>('SELECT COALESCE(MAX(sort_order) + 1, 0)::int AS next FROM rooms'))[0]?.next ?? 0);
     const [row] = await this.db.query<RoomRow>(
       'INSERT INTO rooms (id, name, icon, sort_order) VALUES ($1, $2, $3, $4) RETURNING *',
-      [randomUUID(), input.name, input.icon ?? null, input.sortOrder ?? 0],
+      [randomUUID(), input.name, input.icon ?? null, sortOrder],
     );
+    await this.changed();
     return toRoom(row!);
   }
 
@@ -256,11 +264,32 @@ export class RoomService {
       'UPDATE rooms SET name = $2, icon = $3, sort_order = $4 WHERE id = $1 RETURNING *',
       [id, input.name ?? existing.name, input.icon === undefined ? existing.icon : input.icon, input.sortOrder ?? existing.sort_order],
     );
+    await this.changed();
     return toRoom(row!);
+  }
+
+  /** Puts rooms in this order; `ids` must name every room exactly once. */
+  async reorder(ids: string[]): Promise<Room[]> {
+    const current = await this.list();
+    const known = new Set(current.map((r) => r.id));
+    if (ids.length !== current.length || new Set(ids).size !== ids.length || !ids.every((id) => known.has(id))) {
+      throw new BadRequestError('List every room exactly once');
+    }
+    await this.db.transaction(async (tx) => {
+      for (const [i, id] of ids.entries()) await tx.query('UPDATE rooms SET sort_order = $2 WHERE id = $1', [id, i]);
+    });
+    return this.changed();
   }
 
   async remove(id: string): Promise<void> {
     const rows = await this.db.query('DELETE FROM rooms WHERE id = $1 RETURNING id', [id]);
     if (rows.length === 0) throw new NotFoundError('Room not found');
+    await this.changed();
+  }
+
+  private async changed(): Promise<Room[]> {
+    const rooms = await this.list();
+    this.bus?.publish({ type: 'rooms.changed', rooms });
+    return rooms;
   }
 }

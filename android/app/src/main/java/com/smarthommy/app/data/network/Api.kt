@@ -55,6 +55,11 @@ interface ApiService {
 
     @POST("rooms") suspend fun createRoom(@Body body: JsonObject): Room
 
+    @PATCH("rooms/{id}") suspend fun updateRoom(@Path("id") id: String, @Body body: JsonObject): Room
+
+    /** Every room's id, in the new order. */
+    @retrofit2.http.PUT("rooms/order") suspend fun reorderRooms(@Body body: JsonObject): RoomsResponse
+
     @DELETE("rooms/{id}") suspend fun deleteRoom(@Path("id") id: String): retrofit2.Response<Unit>
 
     @GET("integrations") suspend fun integrations(): IntegrationsResponse

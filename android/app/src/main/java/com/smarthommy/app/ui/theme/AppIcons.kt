@@ -68,6 +68,21 @@ object AppIcons {
 
     fun forScene(name: String?): ImageVector = sceneIcons.firstOrNull { it.first == name }?.second ?: Sparkle
 
+    // Rooms
+    val Sofa by lazy { icon("sofa", "M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3", "M3 11h3v3h12v-3h3v6H3zM6 17v2M18 17v2") }
+    val Bed by lazy { icon("bed", "M3 6v13M21 19v-6a3 3 0 0 0-3-3h-7v4M3 14h18", "M6.5 10.5h1") }
+    val Pot by lazy { icon("pot", "M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM2 10h2M20 10h2M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2") }
+    val Bath by lazy { icon("bath", "M3 12h18v2a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM6 12V6a2 2 0 0 1 4 0M7 20l-1 2M17 20l1 2") }
+    val Desk by lazy { icon("desk", "M3 4h18v12H3zM8 20h8M12 16v4") }
+    val Leaf by lazy { icon("leaf", "M5 19C5 10 10 5 20 5c0 10-5 15-14 15zM5 19l8-8") }
+
+    /** Icons a room can have, by the name stored on the server. */
+    val roomIcons: List<Pair<String, ImageVector>> by lazy {
+        listOf("sofa" to Sofa, "bed" to Bed, "kitchen" to Pot, "bath" to Bath, "desk" to Desk, "garden" to Leaf, "door" to Door)
+    }
+
+    fun forRoom(name: String?): ImageVector = roomIcons.firstOrNull { it.first == name }?.second ?: Home
+
     // Device kinds
     val Bulb by lazy { icon("bulb", "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z") }
     val Thermo by lazy { icon("thermo", "M14 14.76V4a2 2 0 0 0-4 0v10.76a4 4 0 1 0 4 0z") }

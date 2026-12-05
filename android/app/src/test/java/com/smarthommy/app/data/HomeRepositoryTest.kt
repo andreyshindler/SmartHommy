@@ -116,4 +116,84 @@ class HomeRepositoryTest {
         repo.handleEvent(event("""{"type":"device.state","device":{"id":"broken"}}"""))
         assertEquals(1, repo.state.value.devices.size)
     }
+
+    private suspend fun loadHome() {
+        json(TestData.home(TestData.LAMP_JSON, TestData.BLIND_JSON, TestData.HEATER_JSON))
+        repo.refresh()
+        server.takeRequest()
+    }
+
+    @Test
+    fun `saving a new room creates it and moves the ticked devices in`() = runTest {
+        loadHome()
+        json("""{"id":"r9","name":"Office","icon":"desk","sortOrder":1}""")
+        json(TestData.HEATER_JSON.replace("\"roomId\": \"r1\"", "\"roomId\": \"r9\""))
+        json(TestData.LAMP_JSON.replace("\"roomId\": null", "\"roomId\": \"r9\""))
+
+        assertNull(repo.saveRoom(null, " Office ", "desk", setOf("d1", "d2")))
+
+        val create = server.takeRequest()
+        assertEquals("POST" to "/api/v1/rooms", create.method to create.target)
+        assertEquals("""{"name":"Office","icon":"desk"}""", create.body!!.utf8())
+        // Devices go in name order; the blinds weren't ticked and weren't in the room, so they're left alone.
+        val heater = server.takeRequest()
+        assertEquals("PATCH" to "/api/v1/devices/d2", heater.method to heater.target)
+        assertEquals("""{"roomId":"r9"}""", heater.body!!.utf8())
+        assertEquals("/api/v1/devices/d1", server.takeRequest().target)
+        assertEquals(4, server.requestCount) // the home load, the room and two devices
+
+        val s = repo.state.value
+        assertEquals(listOf("Bedroom", "Office"), s.rooms.map { it.name })
+        assertEquals("r9", s.device("d1")!!.roomId)
+        assertEquals("r9", s.device("d2")!!.roomId)
+    }
+
+    @Test
+    fun `saving a room moves unticked devices out and reports ones that failed`() = runTest {
+        loadHome()
+        json("""{"id":"r1","name":"Main bedroom","icon":"bed","sortOrder":0}""")
+        json("""{"error":"internal","message":"Boom"}""", 500)
+
+        assertEquals("Saved, but 1 device didn't move. Try again.", repo.saveRoom("r1", "Main bedroom", "bed", emptySet()))
+        val update = server.takeRequest()
+        assertEquals("PATCH" to "/api/v1/rooms/r1", update.method to update.target)
+        val out = server.takeRequest()
+        assertEquals("/api/v1/devices/d2", out.target)
+        assertEquals("""{"roomId":null}""", out.body!!.utf8())
+        assertEquals("Main bedroom", repo.state.value.rooms.single().name)
+        assertEquals("r1", repo.state.value.device("d2")!!.roomId)
+    }
+
+    @Test
+    fun `moving a room sends the new order and puts it back if refused`() = runTest {
+        loadHome()
+        repo.handleEvent(event("""{"type":"rooms.changed","rooms":[
+            {"id":"r1","name":"Bedroom","icon":null,"sortOrder":0},{"id":"r2","name":"Kitchen","icon":"kitchen","sortOrder":1}]}"""))
+        json("""{"rooms":[{"id":"r2","name":"Kitchen","icon":"kitchen","sortOrder":0},{"id":"r1","name":"Bedroom","icon":null,"sortOrder":1}]}""")
+        assertNull(repo.moveRoom("r2", -1))
+        val put = server.takeRequest()
+        assertEquals("PUT" to "/api/v1/rooms/order", put.method to put.target)
+        assertEquals("""{"ids":["r2","r1"]}""", put.body!!.utf8())
+        assertEquals(listOf("Kitchen", "Bedroom"), repo.state.value.rooms.map { it.name })
+
+        // Already first: nothing to do.
+        assertNull(repo.moveRoom("r2", -1))
+        json("""{"error":"bad_request","message":"List every room exactly once"}""", 400)
+        assertEquals("Couldn't move the room: List every room exactly once", repo.moveRoom("r2", 1))
+        assertEquals(listOf("Kitchen", "Bedroom"), repo.state.value.rooms.map { it.name })
+    }
+
+    @Test
+    fun `deleted rooms leave their devices without a room`() = runTest {
+        loadHome()
+        repo.handleEvent(event("""{"type":"rooms.changed","rooms":[]}"""))
+        assertNull(repo.state.value.device("d2")!!.roomId)
+
+        loadHome()
+        server.enqueue(MockResponse.Builder().code(204).build())
+        assertNull(repo.deleteRoom("r1"))
+        assertEquals("DELETE" to "/api/v1/rooms/r1", server.takeRequest().let { it.method to it.target })
+        assertEquals(emptyList<Any>(), repo.state.value.rooms)
+        assertNull(repo.state.value.device("d2")!!.roomId)
+    }
 }

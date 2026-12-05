@@ -47,6 +47,8 @@ import com.smarthommy.app.ui.integrations.ConnectRoute
 import com.smarthommy.app.ui.integrations.IntegrationsRoute
 import com.smarthommy.app.ui.login.LoginRoute
 import com.smarthommy.app.ui.google.GoogleRoute
+import com.smarthommy.app.ui.rooms.RoomEditorRoute
+import com.smarthommy.app.ui.rooms.RoomsRoute
 import com.smarthommy.app.ui.settings.SettingsRoute
 import com.smarthommy.app.ui.theme.AppIcons
 import com.smarthommy.app.ui.theme.Palette
@@ -80,6 +82,9 @@ private object Routes {
     const val INTEGRATIONS = "integrations"
     const val SETTINGS = "settings"
     const val GOOGLE = "settings/google"
+    const val ROOMS = "settings/rooms"
+    const val ROOM = "room/{id}"
+    fun room(id: String?) = "room/${id ?: NEW}"
     const val DEVICE = "device/{id}"
     const val CONNECT = "connect/{id}"
     const val AUTOMATION = "automation/{id}"
@@ -178,7 +183,17 @@ private fun SignedInApp() {
                 )
             }
             composable(Routes.SETTINGS) {
-                SettingsRoute(onOpenGoogle = { nav.navigate(Routes.GOOGLE) }, onMessage = { snackbar.showSnackbar(it) })
+                SettingsRoute(
+                    onOpenGoogle = { nav.navigate(Routes.GOOGLE) },
+                    onOpenRooms = { nav.navigate(Routes.ROOMS) },
+                    onMessage = { snackbar.showSnackbar(it) },
+                )
+            }
+            composable(Routes.ROOMS) {
+                RoomsRoute(onBack = { nav.popBackStack() }, onOpenRoom = { nav.navigate(Routes.room(it)) }, onMessage = { snackbar.showSnackbar(it) })
+            }
+            composable(Routes.ROOM) { e ->
+                RoomEditorRoute(roomId = Routes.idOrNew(e.arguments?.getString("id")), onDone = { nav.popBackStack() })
             }
             composable(Routes.GOOGLE) {
                 GoogleRoute(onBack = { nav.popBackStack() }, onMessage = { snackbar.showSnackbar(it) })

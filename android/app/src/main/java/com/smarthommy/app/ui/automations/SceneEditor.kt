@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -243,9 +244,9 @@ fun <T> EditorFrame(
 }
 
 @Composable
-private fun IconChoices(selected: String, onSelect: (String) -> Unit) {
+fun IconChoices(selected: String, icons: List<Pair<String, ImageVector>> = AppIcons.sceneIcons, onSelect: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-        AppIcons.sceneIcons.forEach { (name, icon) ->
+        icons.forEach { (name, icon) ->
             val on = name == selected
             Box(
                 Modifier
