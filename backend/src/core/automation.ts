@@ -74,6 +74,13 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('delay'), seconds: z.number().int().min(1).max(3600) }),
   /** A push notification to every phone with the app. The title defaults to the automation's name. */
   z.object({ type: z.literal('notify'), title: z.string().trim().max(60).optional(), message: z.string().trim().min(1).max(240) }),
+  /** Speaks the message on speakers (through the home bridge), at this volume if given. */
+  z.object({
+    type: z.literal('announce'),
+    deviceIds: z.array(z.string().uuid()).min(1).max(20),
+    message: z.string().trim().min(1).max(300),
+    volume: z.number().int().min(0).max(100).optional(),
+  }),
 ]);
 
 export const sceneInputSchema = z.object({
@@ -176,6 +183,9 @@ export function referencedDevices(items: { trigger?: Trigger; conditions?: Condi
   const ids = new Set<string>();
   if (items.trigger?.type === 'device') ids.add(items.trigger.deviceId);
   for (const c of items.conditions ?? []) if (c.type === 'state') ids.add(c.deviceId);
-  for (const a of items.actions) if ('deviceId' in a) ids.add(a.deviceId);
+  for (const a of items.actions) {
+    if ('deviceId' in a) ids.add(a.deviceId);
+    if ('deviceIds' in a) for (const id of a.deviceIds) ids.add(id);
+  }
   return [...ids];
 }

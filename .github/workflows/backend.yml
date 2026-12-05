@@ -34,7 +34,7 @@ jobs:
       - name: Tests (embedded Postgres)
         run: npm test
       - name: API tests (real PostgreSQL)
-        run: npx vitest run test/api.test.ts test/automations.test.ts test/google.test.ts test/push.test.ts --no-file-parallelism
+        run: npx vitest run test/api.test.ts test/automations.test.ts test/google.test.ts test/push.test.ts test/cast.test.ts --no-file-parallelism
         env:
           TEST_DATABASE_URL: postgres://test:test@localhost:5432/smarthommy_test
       - run: npm run build

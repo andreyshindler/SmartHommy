@@ -1,5 +1,6 @@
 import { createCipheriv, createHash } from 'node:crypto';
 import pino from 'pino';
+import { BridgeHub } from '../src/bridge/hub.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TuyaIntegration, type TuyaConfig } from '../src/integrations/tuya/index.js';
 import {
@@ -145,6 +146,7 @@ describe('TuyaIntegration with instant updates', () => {
       reportState: vi.fn(async () => {}),
       getDeviceMeta: async (id) => metas.get(id),
       requestSync: vi.fn(),
+      bridges: new BridgeHub(pino({ level: 'silent' })),
     };
     const config: TuyaConfig = { ...creds, region: 'eu', pollIntervalSeconds: 60, realtime: true, messageEnvironment: 'production' };
     const integration = new TuyaIntegration(config, ctx, {
@@ -224,7 +226,7 @@ describe('TuyaIntegration with instant updates', () => {
     const cloud = new FakeTuyaCloud({ ...creds, devices: sampleDevices() });
     const integration = new TuyaIntegration(
       { ...creds, region: 'eu', pollIntervalSeconds: 60, realtime: false, messageEnvironment: 'production' },
-      { log: silent, reportState: async () => {}, getDeviceMeta: async () => undefined, requestSync: () => {} },
+      { log: silent, reportState: async () => {}, getDeviceMeta: async () => undefined, requestSync: () => {}, bridges: new BridgeHub(pino({ level: 'silent' })) },
       { fetch: cloud.fetch },
     );
     await integration.start();

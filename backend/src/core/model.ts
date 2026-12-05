@@ -29,7 +29,19 @@ export type Capability =
     }
   | { type: 'OpenClose'; state: { percent: number } } // 0 = closed, 100 = fully open
   | { type: 'Lock'; state: { locked: boolean } }
-  | { type: 'Sensor'; state: { kind: SensorKind; value: number | boolean; unit?: string } };
+  | { type: 'Sensor'; state: { kind: SensorKind; value: number | boolean; unit?: string } }
+  | { type: 'Volume'; state: { level: number; muted: boolean } } // 0–100
+  | { type: 'Media'; state: MediaState };
+
+export type MediaStatus = 'playing' | 'paused' | 'buffering' | 'idle';
+
+/** What a speaker is doing; app, title and artist only while something is loaded. */
+export interface MediaState {
+  status: MediaStatus;
+  app?: string;
+  title?: string;
+  artist?: string;
+}
 
 export type CapabilityType = Capability['type'];
 
@@ -104,6 +116,13 @@ export const commandSchema = z.discriminatedUnion('capability', [
       }),
   }),
   z.object({ capability: z.literal('Lock'), params: z.object({ locked: z.boolean() }) }),
+  z.object({
+    capability: z.literal('Volume'),
+    params: z
+      .object({ level: pct.optional(), muted: z.boolean().optional() })
+      .refine((p) => p.level !== undefined || p.muted !== undefined, { message: 'level or muted is required' }),
+  }),
+  z.object({ capability: z.literal('Media'), params: z.object({ action: z.enum(['play', 'pause', 'stop']) }) }),
 ]);
 
 export type Command = z.infer<typeof commandSchema>;
@@ -150,6 +169,22 @@ export function applyCommand(caps: Capability[], cmd: Command): Capability[] {
       return { ...c, state: { percent } };
     }
     if (cmd.capability === 'Lock' && c.type === 'Lock') return { ...c, state: { locked: cmd.params.locked } };
+    if (cmd.capability === 'Volume' && c.type === 'Volume') {
+      return {
+        ...c,
+        state: {
+          level: cmd.params.level !== undefined ? Math.round(cmd.params.level) : c.state.level,
+          // Turning the volume up unmutes, as on the speaker itself.
+          muted: cmd.params.muted ?? (cmd.params.level !== undefined && cmd.params.level > 0 ? false : c.state.muted),
+        },
+      };
+    }
+    if (cmd.capability === 'Media' && c.type === 'Media') {
+      const a = cmd.params.action;
+      if (a === 'stop') return { ...c, state: { status: 'idle' } };
+      if (c.state.status === 'idle') return c; // nothing loaded to play or pause
+      return { ...c, state: { ...c.state, status: a === 'play' ? 'playing' : 'paused' } };
+    }
     return c;
   });
 }

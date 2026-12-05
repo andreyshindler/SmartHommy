@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from '../db/db.js';
 import type { SecretBox } from '../core/crypto.js';
 import type { EventBus, IntegrationStatus } from '../core/events.js';
+import type { BridgeHub } from '../bridge/hub.js';
 import type { Integration, IntegrationContext, IntegrationDefinition, IntegrationHealth } from '../integrations/types.js';
 import { BadRequestError, NotFoundError, type DeviceService } from './devices.js';
 
@@ -39,6 +40,7 @@ export class IntegrationManager {
     private readonly devices: DeviceService,
     private readonly log: FastifyBaseLogger,
     definitions: IntegrationDefinition<any>[],
+    private readonly bridges: BridgeHub,
   ) {
     this.defs = new Map(definitions.map((d) => [d.id, d]));
     devices.setExecutor(async (row, cmd) => {
@@ -146,6 +148,31 @@ export class IntegrationManager {
     if (rows.length === 0) throw new NotFoundError(`Integration "${id}" is not connected`);
   }
 
+  /**
+   * Speaks a message on speakers, grouped by the integration they belong to.
+   * Throws a BadRequestError if a device can't announce.
+   */
+  async announce(deviceIds: string[], message: string, volume?: number): Promise<void> {
+    const rows = await Promise.all(deviceIds.map((id) => this.devices.getRow(id)));
+    const byIntegration = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const instance = this.running.get(row.integration_id);
+      if (!instance?.announce) throw new BadRequestError(`${row.custom_name ?? row.vendor_name} can't make announcements`);
+      byIntegration.set(row.integration_id, [...(byIntegration.get(row.integration_id) ?? []), row]);
+    }
+    const results = await Promise.allSettled(
+      [...byIntegration].map(([id, list]) =>
+        this.running.get(id)!.announce!(
+          list.map((r) => ({ externalId: r.external_id, meta: r.meta, capabilities: r.capabilities })),
+          message,
+          volume,
+        ),
+      ),
+    );
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) throw failed.reason;
+  }
+
   async info(id: string): Promise<IntegrationInfo> {
     const [row] = await this.db.query<IntegrationRow>('SELECT * FROM integrations WHERE id = $1', [id]);
     if (!row) throw new NotFoundError(`Integration "${id}" is not connected`);
@@ -163,6 +190,7 @@ export class IntegrationManager {
       requestSync: () => {
         if (this.running.has(id)) void this.sync(id).catch(() => {});
       },
+      bridges: this.bridges,
     };
   }
 

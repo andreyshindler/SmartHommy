@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { z } from 'zod';
+import type { BridgeHub } from '../bridge/hub.js';
 import type { Capability, Command, DeviceKind } from '../core/model.js';
 
 /** A device as an integration reports it, before SmartHommy assigns its own id. */
@@ -27,6 +28,8 @@ export interface IntegrationContext {
   getDeviceMeta(externalId: string): Promise<Record<string, unknown> | undefined>;
   /** Ask SmartHommy to run a full discovery, e.g. when an unknown device shows up. */
   requestSync(): void;
+  /** Home bridges, for integrations that reach devices on the home network. */
+  bridges: BridgeHub;
 }
 
 export interface DeviceRef {
@@ -52,6 +55,8 @@ export interface Integration {
   execute(device: DeviceRef, cmd: Command): Promise<void>;
   health(): Promise<IntegrationHealth>;
   stop(): Promise<void>;
+  /** Speaks a message on these devices (speakers only). Optional. */
+  announce?(devices: DeviceRef[], message: string, volume?: number): Promise<void>;
 }
 
 /** Static description of an integration type; one entry per plugin. */

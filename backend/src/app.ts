@@ -20,6 +20,8 @@ import { roomRoutes } from './routes/rooms.js';
 import { integrationRoutes } from './routes/integrations.js';
 import { homeRoutes } from './routes/home.js';
 import { wsRoutes } from './routes/ws.js';
+import { bridgeRoutes } from './routes/bridge.js';
+import { BridgeHub } from './bridge/hub.js';
 import { automationRoutes } from './routes/automations.js';
 import { googleApiRoutes, googlePublicRoutes } from './routes/google.js';
 import { OAuthServer } from './google/oauth.js';
@@ -69,6 +71,7 @@ export interface Services {
   automations: AutomationService;
   settings: SettingsService;
   google: GoogleService | null;
+  bridges: BridgeHub;
 }
 
 declare module 'fastify' {
@@ -82,6 +85,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, trustProxy: true });
 
   const bus = new EventBus();
+  const bridges = new BridgeHub(app.log);
   const devices = new DeviceService(opts.db, bus);
   const settings = new SettingsService(opts.db, opts.defaultTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const scenes = new SceneService(opts.db, bus, devices);
@@ -107,14 +111,16 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         { unlockPin: g.unlockPin, integrationNames: Object.fromEntries(opts.integrations.map((i) => [i.id, i.displayName])) },
       )
     : null;
+  const integrations = new IntegrationManager(opts.db, new SecretBox(opts.secretsKey), bus, devices, app.log, opts.integrations, bridges);
   const services: Services = {
     bus,
     auth: new AuthService(opts.db, opts.adminUsername, opts.adminPasswordHash),
     devices,
     rooms,
-    integrations: new IntegrationManager(opts.db, new SecretBox(opts.secretsKey), bus, devices, app.log, opts.integrations),
+    integrations,
+    bridges,
     scenes,
-    automations: new AutomationService(opts.db, bus, devices, scenes, settings, app.log, push, presence),
+    automations: new AutomationService(opts.db, bus, devices, scenes, settings, app.log, push, presence, integrations),
     push,
     presence,
     settings,
@@ -166,6 +172,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     { prefix: '/api/v1' },
   );
   await app.register(wsRoutes, { prefix: '/api/v1' });
+  await app.register(bridgeRoutes, { prefix: '/api/v1' });
   if (google) await app.register(googlePublicRoutes);
 
   app.addHook('onClose', async () => {

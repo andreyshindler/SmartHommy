@@ -91,6 +91,14 @@ const errorMessage = (err: unknown) => (err instanceof Error ? err.message : Str
  * the event bus. Single process, so state lives in memory; a pending
  * "for N minutes" restarts its wait after a server restart.
  */
+/** Speaks messages on speakers; the integration manager in the app. */
+export interface Announcer {
+  announce(deviceIds: string[], message: string, volume?: number): Promise<void>;
+}
+
+/** A device announcements can go to: one with playback, i.e. a speaker. */
+export const isSpeaker = (d: Device) => d.capabilities.some((c) => c.type === 'Media');
+
 export class AutomationService {
   /** Injected for tests. */
   now: () => Date = () => new Date();
@@ -117,6 +125,7 @@ export class AutomationService {
     private readonly log: FastifyBaseLogger,
     private readonly push?: PushService,
     private readonly presence?: PresenceService,
+    private readonly announcer?: Announcer,
   ) {
     scenes.usedBy = async (sceneId) =>
       (await this.list()).filter((a) => a.actions.some((x) => x.type === 'scene' && x.sceneId === sceneId)).map((a) => a.name);
@@ -187,6 +196,12 @@ export class AutomationService {
       if (action.type === 'scene') await this.scenes.get(action.sceneId).catch(() => {
         throw new BadRequestError(`Scene ${action.sceneId} not found`);
       });
+      if (action.type === 'announce') {
+        for (const id of action.deviceIds) {
+          const device = await this.devices.get(id);
+          if (!isSpeaker(device)) throw new BadRequestError(`${device.name} can't make announcements`);
+        }
+      }
       if (action.type === 'device') {
         const device = await this.devices.get(action.deviceId);
         if (!device.capabilities.some((c) => c.type === action.command.capability)) {
@@ -433,6 +448,10 @@ export class AutomationService {
             }
             case 'delay':
               await this.sleep(action.seconds * 1000);
+              break;
+            case 'announce':
+              if (!this.announcer) throw new Error('Announcements aren’t available');
+              await this.announcer.announce(action.deviceIds, action.message, action.volume);
               break;
             case 'notify':
               if (!this.push) throw new Error('Push notifications aren’t available');

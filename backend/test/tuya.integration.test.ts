@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import pino from 'pino';
+import { BridgeHub } from '../src/bridge/hub.js';
 import { TuyaIntegration } from '../src/integrations/tuya/index.js';
 import type { IntegrationContext } from '../src/integrations/types.js';
 import { FakeTuyaCloud, sampleDevices } from './fakeTuyaCloud.js';
@@ -14,6 +15,7 @@ function setup() {
     reportState: vi.fn(async () => {}),
     getDeviceMeta: async (id) => metas.get(id),
     requestSync: vi.fn(),
+    bridges: new BridgeHub(pino({ level: 'silent' })),
   };
   const integration = new TuyaIntegration(
     { ...creds, region: 'eu', pollIntervalSeconds: 60, realtime: false, messageEnvironment: 'production' },
@@ -54,7 +56,7 @@ describe('TuyaIntegration', () => {
     const { integration } = setup();
     const broken = new TuyaIntegration(
       { ...creds, region: 'eu', pollIntervalSeconds: 60, realtime: false, messageEnvironment: 'production' },
-      { log: pino({ level: 'silent' }), reportState: async () => {}, getDeviceMeta: async () => undefined, requestSync: () => {} },
+      { log: pino({ level: 'silent' }), reportState: async () => {}, getDeviceMeta: async () => undefined, requestSync: () => {}, bridges: new BridgeHub(pino({ level: 'silent' })) },
       { fetch: async () => new Response('oops', { status: 503 }) },
     );
     await broken.pollOnce();
