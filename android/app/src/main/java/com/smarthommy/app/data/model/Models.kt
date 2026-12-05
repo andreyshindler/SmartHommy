@@ -85,7 +85,7 @@ data class Sensor(val state: State, override val type: String = "Sensor") : Capa
 }
 
 /** A capability this app version doesn't know yet; kept so the device still loads. */
-@Serializable
+@Serializable(with = UnknownCapabilitySerializer::class)
 data class UnknownCapability(override val type: String, val raw: JsonObject = JsonObject(emptyMap())) : Capability
 
 object CapabilitySerializer : JsonContentPolymorphicSerializer<Capability>(Capability::class) {
@@ -99,16 +99,21 @@ object CapabilitySerializer : JsonContentPolymorphicSerializer<Capability>(Capab
             "OpenClose" -> OpenClose.serializer()
             "Lock" -> Lock.serializer()
             "Sensor" -> Sensor.serializer()
-            else -> UnknownAsCapability
+            else -> UnknownCapabilitySerializer
         }
+}
 
-    /** Decodes any object into UnknownCapability, keeping its fields. */
-    private object UnknownAsCapability : KSerializer<UnknownCapability> by UnknownCapability.serializer() {
-        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): UnknownCapability {
-            val obj = (decoder as kotlinx.serialization.json.JsonDecoder).decodeJsonElement().jsonObject
-            return UnknownCapability(obj["type"]?.jsonPrimitive?.content ?: "?", obj)
-        }
+/** Reads any object into UnknownCapability, keeping its fields, and writes those fields back as they were (for the offline cache). */
+object UnknownCapabilitySerializer : KSerializer<UnknownCapability> {
+    override val descriptor = JsonObject.serializer().descriptor
+
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): UnknownCapability {
+        val obj = (decoder as kotlinx.serialization.json.JsonDecoder).decodeJsonElement().jsonObject
+        return UnknownCapability(obj["type"]?.jsonPrimitive?.content ?: "?", obj)
     }
+
+    override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: UnknownCapability) =
+        encoder.encodeSerializableValue(JsonObject.serializer(), JsonObject(value.raw + ("type" to JsonPrimitive(value.type))))
 }
 
 @Serializable

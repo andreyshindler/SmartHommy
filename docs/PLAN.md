@@ -253,4 +253,5 @@ smarthommy/
 - [x] Rooms editor: add, rename, pick an icon, reorder and delete rooms, tick the devices in each; changes reach live clients and Google's room hints
 - [x] Push notifications: Firebase Cloud Messaging set up from the server (no google-services.json in the app), phones register themselves, Notify step in automations, Notifications screen with a test
 - [x] Arrive / leave home: each phone that turns it on watches a geofence around the home location and reports only home or away; triggers fire when the first person gets home and when the last one leaves, plus a someone home / nobody home condition
-- [ ] Next: offline cache, widgets / Quick Settings tiles
+- [x] Offline cache: the last confirmed home is saved on the phone, shown at once on start and kept on screen (marked "as of") while the server can't be reached
+- [ ] Next: widgets / Quick Settings tiles

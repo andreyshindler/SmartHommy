@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.smarthommy.app.data.network.LiveStatus
 import com.smarthommy.app.data.session.SessionState
 import com.smarthommy.app.push.Notifications
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,7 +49,12 @@ class SmartHommyApp : Application() {
                         container.push.clear()
                         container.presence.clear()
                     }
-                    else -> if (s !is SessionState.Loading) container.live.stop()
+                    s is SessionState.LoggedIn -> {
+                        // Going to the background: keep the home as it is now for next time.
+                        container.home.save(live = container.live.status.value == LiveStatus.Live)
+                        container.live.stop()
+                    }
+                    else -> Unit
                 }
             }
         }

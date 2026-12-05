@@ -26,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,7 +63,9 @@ import com.smarthommy.app.ui.pretty
 import com.smarthommy.app.ui.statusLine
 import com.smarthommy.app.ui.theme.AppIcons
 import com.smarthommy.app.ui.theme.Palette
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -113,6 +116,9 @@ fun HomeScreen(
         ) {
             item(span = { GridItemSpan(2) }) { Header(now, live) }
             item(span = { GridItemSpan(2) }) { Summary(state) }
+            if (state.offline) {
+                item(span = { GridItemSpan(2) }) { OfflineBanner(asOfText(state.asOf, now, ZoneId.systemDefault()), onRetry = onRefresh) }
+            }
 
             when {
                 state.loading -> item(span = { GridItemSpan(2) }) {
@@ -247,6 +253,39 @@ fun integrationLabel(id: String) = when (id) {
     "tuya" -> "Tuya"
     "google" -> "Google"
     else -> id.replaceFirstChar { it.uppercase() }
+}
+
+/** "as of 14:05", or with the day when it isn't today; null when never loaded. */
+fun asOfText(asOf: Long?, now: LocalDateTime, zone: ZoneId): String? {
+    val at = asOf?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDateTime() } ?: return null
+    val time = at.format(DateTimeFormatter.ofPattern("HH:mm"))
+    return when (at.toLocalDate()) {
+        now.toLocalDate() -> "as of $time"
+        now.toLocalDate().minusDays(1) -> "as of yesterday, $time"
+        else -> "as of ${at.format(DateTimeFormatter.ofPattern("d MMM"))}, $time"
+    }
+}
+
+@Composable
+private fun OfflineBanner(asOf: String?, onRetry: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp)
+            .background(Palette.Amber.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Can't reach your server", style = MaterialTheme.typography.bodyMedium, color = Palette.Amber)
+            Text(
+                "Showing your home " + (asOf ?: "as it was") + ". Controls work again once it's back.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.Muted,
+            )
+        }
+        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Retry", color = Palette.Amber) }
+    }
 }
 
 @Composable

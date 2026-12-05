@@ -67,6 +67,8 @@ For a server on your computer during development: debug builds allow plain `http
 
 Changes show up immediately: commands are applied optimistically and confirmed (or rolled back with a message) by the server's reply. While the app is open, a WebSocket streams device, integration and automation-run changes. It disconnects in the background and catches up with a refresh when it reconnects.
 
+The last home the server confirmed (rooms, devices and their states) is kept in a file in the app's private storage, written after each load and when the app goes to the background. The app opens straight onto it, and if the server can't be reached the Home tab keeps showing it with a "Can't reach your server · as of 18:52" banner and a Retry button. Signing out deletes it.
+
 ## Develop
 
 Requirements: JDK 21 and an Android SDK with platform `android-37.2` (Android Studio installs it on first sync).

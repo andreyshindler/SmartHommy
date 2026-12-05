@@ -37,7 +37,7 @@ class HomeRepositoryTest {
             .addConverterFactory(AppJson.asConverterFactory("application/json".toMediaType()))
             .build()
             .create(ApiService::class.java)
-        repo = HomeRepository { api }
+        repo = HomeRepository({ api })
     }
 
     @After
@@ -195,5 +195,76 @@ class HomeRepositoryTest {
         assertEquals("DELETE" to "/api/v1/rooms/r1", server.takeRequest().let { it.method to it.target })
         assertEquals(emptyList<Any>(), repo.state.value.rooms)
         assertNull(repo.state.value.device("d2")!!.roomId)
+    }
+
+    private class MemoryCache(var saved: HomeSnapshot? = null) : HomeCache {
+        override suspend fun read() = saved
+        override suspend fun write(snapshot: HomeSnapshot) {
+            saved = snapshot
+        }
+        override suspend fun clear() {
+            saved = null
+        }
+    }
+
+    private fun cachedRepo(cache: HomeCache, now: Long = 1_000L): HomeRepository {
+        val api = Retrofit.Builder()
+            .baseUrl(server.url("/api/v1/"))
+            .client(OkHttpClient())
+            .addConverterFactory(AppJson.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(ApiService::class.java)
+        return HomeRepository({ api }, cache) { now }
+    }
+
+    @Test
+    fun `a good load is saved on the phone`() = runTest {
+        val cache = MemoryCache()
+        val repo = cachedRepo(cache, now = 42L)
+        json(TestData.home(TestData.LAMP_JSON, TestData.BLIND_JSON))
+        repo.refresh()
+        assertEquals(42L, cache.saved!!.savedAt)
+        assertEquals(listOf("d1", "d3"), cache.saved!!.devices.map { it.id })
+        assertEquals(42L, repo.state.value.asOf)
+        assertEquals(false, repo.state.value.fromCache)
+    }
+
+    @Test
+    fun `without the server the saved home is shown, marked offline`() = runTest {
+        val saved = AppJson.decodeFromString<com.smarthommy.app.data.model.HomeResponse>(TestData.home(TestData.LAMP_JSON))
+        val repo = cachedRepo(MemoryCache(HomeSnapshot(7L, saved.rooms, saved.devices, saved.integrations)))
+        json("""{"error":"Bad Gateway","message":"Can't reach the server"}""", code = 502)
+        repo.refresh()
+        val s = repo.state.value
+        assertEquals("Desk lamp", s.devices.single().name)
+        assertEquals(true, s.fromCache)
+        assertEquals(7L, s.asOf)
+        assertEquals(true, s.offline)
+        assertEquals("Can't reach the server", s.error)
+
+        // Back online: the server's home replaces it.
+        json(TestData.home(TestData.LAMP_JSON, TestData.BLIND_JSON))
+        repo.refresh()
+        assertEquals(false, repo.state.value.offline)
+        assertEquals(false, repo.state.value.fromCache)
+        assertEquals(2, repo.state.value.devices.size)
+    }
+
+    @Test
+    fun `saving keeps live changes but never a stale home, and sign-out forgets it`() = runTest {
+        val cache = MemoryCache()
+        val repo = cachedRepo(cache, now = 5L)
+        json(TestData.home(TestData.LAMP_JSON))
+        repo.refresh()
+        val off = TestData.LAMP_JSON.replace("\"on\": true", "\"on\": false")
+        repo.handleEvent(event("""{"type":"device.state","device":$off}"""))
+        repo.save(live = false)
+        assertEquals(true, cache.saved!!.devices.single().cap<OnOff>()!!.state.on)
+        repo.save(live = true)
+        assertEquals(false, cache.saved!!.devices.single().cap<OnOff>()!!.state.on)
+
+        repo.clear()
+        assertNull(cache.saved)
+        assertEquals(emptyList<Any>(), repo.state.value.devices)
     }
 }

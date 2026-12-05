@@ -117,6 +117,20 @@ class ScreenshotTest {
     }
 
     @Test
+    fun homeOffline() = capture("home-offline") {
+        HomeScreen(
+            state = HomeState(
+                loading = false, rooms = rooms, devices = devices, error = "Can't reach the server", fromCache = true,
+                asOf = LocalDateTime.of(2026, 12, 4, 18, 52).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            ),
+            live = LiveStatus.Offline,
+            refreshing = false,
+            onRefresh = {}, onToggle = {}, onOpenDevice = {}, onAddIntegration = {},
+            now = LocalDateTime.of(2026, 12, 4, 19, 30),
+        )
+    }
+
+    @Test
     fun homeEmpty() = capture("home-empty") {
         HomeScreen(HomeState(loading = false), LiveStatus.Connecting, false, {}, {}, {}, {}, LocalDateTime.of(2026, 12, 4, 9, 0))
     }

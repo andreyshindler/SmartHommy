@@ -34,7 +34,13 @@ data class HomeState(
     val rooms: List<Room> = emptyList(),
     val devices: List<Device> = emptyList(),
     val integrations: List<IntegrationStatusBrief> = emptyList(),
+    /** Showing the copy saved on the phone; the server hasn't answered yet (or can't be reached). */
+    val fromCache: Boolean = false,
+    /** Epoch milliseconds the server last confirmed what's shown, or null before the first load. */
+    val asOf: Long? = null,
 ) {
+    /** The server can't be reached but there's a saved or earlier home to show. */
+    val offline: Boolean get() = error != null && devices.isNotEmpty()
     val summary: HomeSummary get() = summarize(devices)
     fun device(id: String): Device? = devices.firstOrNull { it.id == id }
 }
@@ -43,7 +49,11 @@ data class HomeState(
  * Single source of truth for the home's rooms and devices. Loaded over REST,
  * kept current by live WebSocket events, updated optimistically on commands.
  */
-class HomeRepository(private val api: () -> ApiService) {
+class HomeRepository(
+    private val api: () -> ApiService,
+    private val cache: HomeCache = NoHomeCache,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
     private val _state = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
@@ -52,17 +62,48 @@ class HomeRepository(private val api: () -> ApiService) {
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     suspend fun refresh() {
+        if (_state.value.devices.isEmpty()) showCached()
         _state.update { it.copy(loading = it.devices.isEmpty(), error = null) }
         try {
             val home = api().home()
+            val now = clock()
             _state.update {
-                it.copy(loading = false, error = null, rooms = home.rooms, devices = sorted(home.devices), integrations = home.integrations)
+                it.copy(
+                    loading = false, error = null, rooms = home.rooms, devices = sorted(home.devices), integrations = home.integrations,
+                    fromCache = false, asOf = now,
+                )
             }
+            runCatching { cache.write(HomeSnapshot(now, home.rooms, home.devices, home.integrations)) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             _state.update { it.copy(loading = false, error = e.userMessage()) }
         }
+    }
+
+    /** Before the server answers: the home as it was last time, if the phone has it. */
+    private suspend fun showCached() {
+        val saved = runCatching { cache.read() }.getOrNull() ?: return
+        _state.update {
+            if (it.devices.isNotEmpty()) {
+                it
+            } else {
+                it.copy(
+                    loading = false, rooms = saved.rooms, devices = sorted(saved.devices), integrations = saved.integrations,
+                    fromCache = true, asOf = saved.savedAt,
+                )
+            }
+        }
+    }
+
+    /**
+     * Saves what's shown now, with live updates applied, e.g. when the app goes to the background.
+     * Only while connected: a stale or failed home isn't saved over a good one.
+     */
+    suspend fun save(live: Boolean) {
+        val s = _state.value
+        if (!live || s.fromCache || s.error != null || s.devices.isEmpty()) return
+        runCatching { cache.write(HomeSnapshot(clock(), s.rooms, s.devices, s.integrations)) }
     }
 
     suspend fun send(deviceId: String, command: Command) {
@@ -204,8 +245,10 @@ class HomeRepository(private val api: () -> ApiService) {
         }
     }
 
-    fun clear() {
+    /** Signed out: forget the home, on the phone too. */
+    suspend fun clear() {
         _state.value = HomeState()
+        runCatching { cache.clear() }
     }
 
     private fun replace(device: Device, addIfMissing: Boolean = false) {

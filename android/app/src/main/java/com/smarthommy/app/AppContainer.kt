@@ -3,6 +3,7 @@ package com.smarthommy.app
 import android.content.Context
 import com.smarthommy.app.data.AutomationsRepository
 import com.smarthommy.app.data.GoogleRepository
+import com.smarthommy.app.data.FileHomeCache
 import com.smarthommy.app.data.PresenceRepository
 import com.smarthommy.app.data.PushRepository
 import com.smarthommy.app.presence.GeofencePresence
@@ -50,7 +51,9 @@ class AppContainer(context: Context) {
         }
     }
 
-    val home = HomeRepository(::api)
+    /** The home last seen, so the app (and its widgets) open with something to show, also offline. */
+    val homeCache = FileHomeCache(java.io.File(context.filesDir, "home.json"))
+    val home = HomeRepository(::api, homeCache)
     val integrations = IntegrationsRepository(::api, home)
     val automations = AutomationsRepository(::api)
     val google = GoogleRepository(::api)
