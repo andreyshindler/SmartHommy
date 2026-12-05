@@ -512,7 +512,9 @@ private fun AnnounceEditor(a: Action.Announce, devices: List<Device>, onChange: 
         modifier = Modifier.fillMaxWidth(),
     )
     Text("Volume", color = Palette.TextSoft)
-    Chips(AnnounceVolumes.map { (it ?: -1) to (it?.let { v -> "$v%" } ?: "As is") }, a.volume ?: -1) { v ->
+    // A volume set elsewhere (e.g. through the API) gets its own chip, so the choice always shows.
+    val volumes = (AnnounceVolumes + a.volume).distinct().sortedBy { it ?: -1 }
+    Chips(volumes.map { (it ?: -1) to (it?.let { v -> "$v%" } ?: "As is") }, a.volume ?: -1) { v ->
         onChange(a.copy(volume = v.takeIf { it >= 0 }))
     }
     Text(
