@@ -25,7 +25,18 @@ const envSchema = z.object({
   GOOGLE_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
   /** Unlocking locks by voice asks for this PIN; without it, Google can lock but not unlock. */
   GOOGLE_UNLOCK_PIN: z.string().regex(/^\d{4,12}$/, 'GOOGLE_UNLOCK_PIN must be 4–12 digits').optional(),
+  /** google-services.json for the Android app from the Firebase console (JSON or base64): turns on push notifications. */
+  FIREBASE_CONFIG_JSON: z.string().min(1).optional(),
+  /** Service-account key allowed to send Firebase messages; defaults to GOOGLE_SERVICE_ACCOUNT_JSON. */
+  FIREBASE_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
 }).superRefine((c, ctx) => {
+  if (c.FIREBASE_CONFIG_JSON && !c.FIREBASE_SERVICE_ACCOUNT_JSON && !c.GOOGLE_SERVICE_ACCOUNT_JSON) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['FIREBASE_SERVICE_ACCOUNT_JSON'],
+      message: 'Push notifications need a service-account key: set FIREBASE_SERVICE_ACCOUNT_JSON (or GOOGLE_SERVICE_ACCOUNT_JSON)',
+    });
+  }
   const set = [c.GOOGLE_CLIENT_ID, c.GOOGLE_CLIENT_SECRET, c.GOOGLE_PROJECT_ID].filter(Boolean).length;
   if (set !== 0 && set !== 3) {
     ctx.addIssue({ code: 'custom', path: ['GOOGLE_CLIENT_ID'], message: 'Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_PROJECT_ID together' });

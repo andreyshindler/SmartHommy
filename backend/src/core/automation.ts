@@ -68,6 +68,8 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('device'), deviceId: z.string().uuid(), command: commandSchema }),
   z.object({ type: z.literal('scene'), sceneId: z.string().uuid() }),
   z.object({ type: z.literal('delay'), seconds: z.number().int().min(1).max(3600) }),
+  /** A push notification to every phone with the app. The title defaults to the automation's name. */
+  z.object({ type: z.literal('notify'), title: z.string().trim().max(60).optional(), message: z.string().trim().min(1).max(240) }),
 ]);
 
 export const sceneInputSchema = z.object({

@@ -68,6 +68,10 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    // Push notifications, set up at run time from the server's Firebase settings (no google-services.json).
+    implementation(libs.firebase.messaging)
+    // Arrive / leave home (geofencing).
+    implementation(libs.play.services.location)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

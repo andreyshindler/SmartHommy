@@ -5,6 +5,7 @@ import { migrate } from './db/migrate.js';
 import { buildApp } from './app.js';
 import { builtInIntegrations } from './integrations/registry.js';
 import { parseServiceAccount } from './google/homegraph.js';
+import { parseFirebaseConfig } from './push/firebase.js';
 
 async function main() {
   const config = loadConfig();
@@ -33,6 +34,14 @@ async function main() {
             unlockPin: config.GOOGLE_UNLOCK_PIN,
           }
         : undefined,
+    push: config.FIREBASE_CONFIG_JSON
+      ? {
+          firebase: parseFirebaseConfig(config.FIREBASE_CONFIG_JSON),
+          serviceAccount: config.FIREBASE_SERVICE_ACCOUNT_JSON
+            ? parseServiceAccount(config.FIREBASE_SERVICE_ACCOUNT_JSON, 'FIREBASE_SERVICE_ACCOUNT_JSON')
+            : parseServiceAccount(config.GOOGLE_SERVICE_ACCOUNT_JSON!),
+        }
+      : undefined,
     corsOrigins: config.CORS_ORIGINS?.split(',').map((s) => s.trim()).filter(Boolean),
     logger: {
       level: config.LOG_LEVEL,
@@ -43,6 +52,7 @@ async function main() {
         'req.body.client_secret',
         'req.body.code',
         'req.body.refresh_token',
+        'req.body.token',
       ],
     },
   });
@@ -54,6 +64,7 @@ async function main() {
   if (app.services.google) {
     app.log.info({ reportState: app.services.google.reportsState }, 'Google voice control is on');
   }
+  if (app.services.push.configured) app.log.info('Push notifications are on');
   await app.listen({ host: config.HOST, port: config.PORT });
 
   const shutdown = async (signal: string) => {

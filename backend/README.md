@@ -111,6 +111,9 @@ Access tokens last 15 minutes. Refresh tokens last 30 days, can be used once, an
 | `POST /api/v1/google/sync` | ask Google to re-read the device list now |
 | `DELETE /api/v1/google/link` | unlink Google |
 | `GET/POST /oauth/authorize`, `POST /oauth/token`, `POST /google/fulfillment` | called by Google, not the app (see "Google Assistant") |
+| `GET /api/v1/push` | whether push notifications are set up, the app's Firebase settings, the phones that get them |
+| `POST /api/v1/push/devices` `{token, name}`, `POST /api/v1/push/devices/unregister` `{token}`, `DELETE /api/v1/push/devices/:id` | a phone turns notifications on or off; remove another phone |
+| `POST /api/v1/push/test` | send a test notification to every phone |
 | `GET /api/v1/ws` (WebSocket) | live events: `device.state`, `device.added`, `device.updated`, `device.removed`, `rooms.changed`, `integration.status`, `scene.ran`, `automation.ran` |
 
 Commands per capability:
@@ -154,7 +157,8 @@ An automation has one trigger, optional conditions (all must hold) and actions t
   "actions": [
     {"type": "device", "deviceId": "<uuid>", "command": {"capability": "Brightness", "params": {"brightness": 30}}},
     {"type": "delay", "seconds": 300},
-    {"type": "scene", "sceneId": "<uuid>"}
+    {"type": "scene", "sceneId": "<uuid>"},
+    {"type": "notify", "title": "Hall", "message": "Someone's in the hall"}   // push notification; title defaults to the name
   ]
 }
 ```
@@ -198,6 +202,19 @@ What Google can do with each device:
 | Scene | Scene ("activate …") |
 
 Not exposed: cameras, motion sensors, power and battery readings.
+
+## Push notifications
+
+Automations can send a notification to your phone ("The front door is still open", "Washing machine finished"). Notifications go through Firebase Cloud Messaging (FCM), Google's free push service for Android. The app picks up its Firebase settings from your server, so you don't rebuild it. As with Google Assistant, console labels may differ slightly.
+
+1. **Firebase project.** In the [Firebase console](https://console.firebase.google.com), add Firebase to a Google Cloud project. The one you use for Google Assistant is fine.
+2. **Android app.** In the project settings, add an Android app with package name `com.smarthommy.app` and download its `google-services.json`. Put it in `deploy/.env` base64-encoded: `FIREBASE_CONFIG_JSON=$(base64 -w0 google-services.json)`. Its values are public app identifiers, not secrets.
+3. **Permission to send.** Make sure the **Firebase Cloud Messaging API (V1)** is enabled. Sending uses a service account with the **Firebase Cloud Messaging API Admin** role:
+   - If you set `GOOGLE_SERVICE_ACCOUNT_JSON` for Google Assistant in the same project, give that service account the role in **IAM**, and you're done.
+   - Otherwise create a service account with the role, make a JSON key and set `FIREBASE_SERVICE_ACCOUNT_JSON=$(base64 -w0 key.json)`.
+4. **Restart and allow.** `docker compose up -d`, then in the app: **Settings → Notifications**, allow notifications and tap **Send a test**.
+
+Each phone registers itself when the app starts; a phone that uninstalls the app is forgotten the next time something is sent. In an automation, add a **Notify** step; its title defaults to the automation's name.
 
 ## Adding an integration
 

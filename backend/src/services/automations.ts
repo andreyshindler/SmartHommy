@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { FastifyBaseLogger } from 'fastify';
+import type { PushService } from './push.js';
 import type { z } from 'zod';
 import type { Db } from '../db/db.js';
 import type { EventBus, HomeEvent } from '../core/events.js';
@@ -113,6 +114,7 @@ export class AutomationService {
     private readonly scenes: SceneService,
     private readonly settingsService: SettingsService,
     private readonly log: FastifyBaseLogger,
+    private readonly push?: PushService,
   ) {
     scenes.usedBy = async (sceneId) =>
       (await this.list()).filter((a) => a.actions.some((x) => x.type === 'scene' && x.sceneId === sceneId)).map((a) => a.name);
@@ -199,6 +201,14 @@ export class AutomationService {
     const settings = await this.settingsService.get();
     const deviceIds = new Set((await this.devices.list()).map((d) => d.id));
     const sceneIds = new Set((await this.scenes.list()).map((s) => s.id));
+    const notifies = list.some((a) => a.actions.some((x) => x.type === 'notify'));
+    const pushProblem = !notifies
+      ? null
+      : !this.push?.configured
+        ? 'Sends a notification, but push notifications aren’t set up on the server.'
+        : (await this.push.devices()).length === 0
+          ? 'Sends a notification, but no phone has notifications turned on.'
+          : null;
     const now = this.now();
     return list.map((a) => {
       const problems: string[] = [];
@@ -206,6 +216,7 @@ export class AutomationService {
       if (usesSun && settings.latitude === null) problems.push(NO_LOCATION);
       if (referencedDevices(a).some((id) => !deviceIds.has(id))) problems.push('Uses a device that is no longer connected.');
       if (a.actions.some((x) => x.type === 'scene' && !sceneIds.has(x.sceneId))) problems.push('Uses a scene that was deleted.');
+      if (pushProblem && a.actions.some((x) => x.type === 'notify')) problems.push(pushProblem);
       const next = a.enabled ? nextRun(a.trigger, now, settings) : null;
       return { ...a, nextRunAt: next?.toISOString() ?? null, problems };
     });
@@ -402,6 +413,10 @@ export class AutomationService {
             }
             case 'delay':
               await this.sleep(action.seconds * 1000);
+              break;
+            case 'notify':
+              if (!this.push) throw new Error('Push notifications aren’t available');
+              await this.push.notify({ title: action.title || a.name, body: action.message, tag: `automation:${a.id}` });
               break;
           }
           steps.push({ action: action.type, ok: true });

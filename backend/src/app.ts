@@ -25,6 +25,9 @@ import { googleApiRoutes, googlePublicRoutes } from './routes/google.js';
 import { OAuthServer } from './google/oauth.js';
 import { HomeGraphClient, type Fetch, type ServiceAccount } from './google/homegraph.js';
 import { GoogleService } from './google/service.js';
+import { FcmClient, type FirebaseAppConfig } from './push/firebase.js';
+import { PushService } from './services/push.js';
+import { pushRoutes } from './routes/push.js';
 
 export interface AppOptions {
   db: Db;
@@ -37,6 +40,8 @@ export interface AppOptions {
   /** Schedules use this until a time zone is set in the app. Default: the server's. */
   defaultTimeZone?: string;
   /** Google voice control; off when not given. */
+  /** Push notifications through Firebase Cloud Messaging. */
+  push?: { firebase: FirebaseAppConfig; serviceAccount: ServiceAccount; fetch?: Fetch };
   google?: {
     clientId: string;
     clientSecret: string;
@@ -51,6 +56,7 @@ export interface AppOptions {
 }
 
 export interface Services {
+  push: PushService;
   bus: EventBus;
   auth: AuthService;
   devices: DeviceService;
@@ -77,6 +83,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const settings = new SettingsService(opts.db, opts.defaultTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const scenes = new SceneService(opts.db, bus, devices);
   const rooms = new RoomService(opts.db, bus);
+  const push = new PushService(
+    opts.db,
+    opts.push ? new FcmClient(opts.push.firebase.projectId, opts.push.serviceAccount, opts.push.fetch) : null,
+    opts.push?.firebase ?? null,
+    app.log,
+  );
   const g = opts.google;
   const google = g
     ? new GoogleService(
@@ -98,7 +110,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     rooms,
     integrations: new IntegrationManager(opts.db, new SecretBox(opts.secretsKey), bus, devices, app.log, opts.integrations),
     scenes,
-    automations: new AutomationService(opts.db, bus, devices, scenes, settings, app.log),
+    automations: new AutomationService(opts.db, bus, devices, scenes, settings, app.log, push),
+    push,
     settings,
     google,
   };
@@ -142,6 +155,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       await api.register(integrationRoutes);
       await api.register(automationRoutes);
       await api.register(googleApiRoutes);
+      await api.register(pushRoutes);
     },
     { prefix: '/api/v1' },
   );
