@@ -165,7 +165,9 @@ class ScreenshotTest {
         )
     }
 
+    /** Taller than the others, so the Announce step below the trigger shows. */
     @Test
+    @Config(sdk = [36], qualifiers = "w390dp-h1500dp-xxhdpi")
     fun announceStep() = capture("automation-announce") {
         AutomationEditorScreen(
             ui = EditorUi(
