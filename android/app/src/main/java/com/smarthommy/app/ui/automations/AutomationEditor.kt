@@ -73,11 +73,18 @@ data class AutomationDraft(
     fun canSave(devices: List<Device>): Boolean {
         val known = devices.map { it.id }.toSet()
         val matchesOk = (listOf(trigger) + conditions).filterIsInstance<StateMatch>().all { it.deviceId in known }
-        val actionsOk = actions.filterIsInstance<Action.Device>().all { it.deviceId in known }
+        val actionsOk = actions.filterIsInstance<Action.Device>().all { it.deviceId in known } &&
+            actions.filterIsInstance<Action.Notify>().all { it.message.isNotBlank() }
         return name.isNotBlank() && actions.isNotEmpty() && matchesOk && actionsOk
     }
 
-    fun toInput() = AutomationInput(name.trim(), enabled, trigger, conditions, actions)
+    fun toInput() = AutomationInput(
+        name.trim(),
+        enabled,
+        trigger,
+        conditions,
+        actions.map { if (it is Action.Notify) Action.Notify(it.message.trim(), it.title?.trim()?.ifEmpty { null }) else it },
+    )
 }
 
 class AutomationEditorViewModel(private val repo: AutomationsRepository, home: HomeRepository, private val id: String?) : ViewModel() {
@@ -279,6 +286,7 @@ fun AutomationEditorScreen(
             "Device" to { pickingDevice = true },
             "Scene" to scenes.takeIf { it.isNotEmpty() }?.let { { pickingScene = true } },
             "Wait" to { onEdit { d -> d.copy(actions = d.actions + Action.Delay(60)) } },
+            "Notify" to { onEdit { d -> d.copy(actions = d.actions + Action.Notify("")) } },
         )
 
         if (!ui.isNew) {
@@ -395,6 +403,7 @@ private fun actionTitle(a: Action, i: Int) = "${i + 1}. " + when (a) {
     is Action.Device -> "Control a device"
     is Action.RunScene -> "Run a scene"
     is Action.Delay -> "Wait"
+    is Action.Notify -> "Send a notification"
 }
 
 @Composable
@@ -429,6 +438,29 @@ private fun ActionEditor(a: Action, devices: List<Device>, scenes: List<Scene>, 
             onMinus = step(DelayPresets, a.seconds, up = false)?.let { { onChange(Action.Delay(it)) } },
             onPlus = step(DelayPresets, a.seconds, up = true)?.let { { onChange(Action.Delay(it)) } },
         )
+        is Action.Notify -> Column(Modifier.padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = a.message,
+                onValueChange = { v -> onChange(a.copy(message = v.take(240))) },
+                label = { Text("Message") },
+                placeholder = { Text("The front door is still open") },
+                isError = a.message.isBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = a.title.orEmpty(),
+                onValueChange = { v -> onChange(a.copy(title = v.take(60))) },
+                label = { Text("Title (optional)") },
+                placeholder = { Text("The automation's name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                "Goes to every phone with SmartHommy and notifications on (Settings → Notifications).",
+                color = Palette.Muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 

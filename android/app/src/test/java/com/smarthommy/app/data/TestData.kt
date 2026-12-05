@@ -99,4 +99,11 @@ object TestData {
       "hiddenDeviceIds": ["d5"], "hiddenSceneIds": [],
       "unsupportedDeviceIds": ["d6", "d7"]
     }"""
+
+    /** GET /push when set up, with another phone already registered. */
+    const val PUSH_JSON = """{
+      "configured": true,
+      "firebase": {"projectId": "smarthommy-push", "applicationId": "1:123:android:abc", "apiKey": "AIzaTest", "senderId": "123"},
+      "devices": [{"id": "fedcba9876543210", "name": "Tablet", "createdAt": "2026-11-20T09:00:00Z", "lastSeenAt": "2026-12-03T19:12:00Z"}]
+    }"""
 }

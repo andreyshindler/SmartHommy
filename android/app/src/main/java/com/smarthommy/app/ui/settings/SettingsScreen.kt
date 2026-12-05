@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import com.smarthommy.app.data.GoogleState
+import com.smarthommy.app.data.PushState
+import com.smarthommy.app.ui.notifications.summary as pushSummary
 import com.smarthommy.app.data.model.HomeSettings
 import com.smarthommy.app.ui.google.summary
 import kotlinx.coroutines.Dispatchers
@@ -55,16 +57,18 @@ import com.smarthommy.app.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsRoute(onOpenGoogle: () -> Unit, onOpenRooms: () -> Unit, onMessage: suspend (String) -> Unit) {
+fun SettingsRoute(onOpenGoogle: () -> Unit, onOpenRooms: () -> Unit, onOpenNotifications: () -> Unit, onMessage: suspend (String) -> Unit) {
     val container = appContainer()
     val session by container.session.state.collectAsStateWithLifecycle()
     val live by container.live.status.collectAsStateWithLifecycle()
     val automations by container.automations.state.collectAsStateWithLifecycle()
     val google by container.google.state.collectAsStateWithLifecycle()
     val homeState by container.home.state.collectAsStateWithLifecycle()
+    val push by container.push.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         launch { container.google.refresh() }
+        launch { container.push.refresh() }
         if (automations.settings == null) container.automations.refresh()
     }
     val signedIn = session as? SessionState.LoggedIn
@@ -78,9 +82,16 @@ fun SettingsRoute(onOpenGoogle: () -> Unit, onOpenRooms: () -> Unit, onMessage: 
         rooms = if (homeState.loading && homeState.rooms.isEmpty()) null else homeState.rooms.size,
         onOpenGoogle = onOpenGoogle,
         onOpenRooms = onOpenRooms,
+        push = push,
+        onOpenNotifications = onOpenNotifications,
         onTimeZone = { tz -> scope.launch { container.automations.setTimeZone(tz)?.let { onMessage(it) } } },
         onLocation = { lat, lon -> scope.launch { container.automations.setLocation(lat, lon)?.let { onMessage(it) } } },
-        onSignOut = { container.scope.launch { container.session.logout() } },
+        onSignOut = {
+            container.scope.launch {
+                container.push.unregisterThisPhone()
+                container.session.logout()
+            }
+        },
     )
 }
 
@@ -95,6 +106,8 @@ fun SettingsScreen(
     rooms: Int?,
     onOpenGoogle: () -> Unit,
     onOpenRooms: () -> Unit,
+    push: PushState,
+    onOpenNotifications: () -> Unit,
     onTimeZone: (String) -> Unit,
     onLocation: (Double?, Double?) -> Unit,
     onSignOut: () -> Unit,
@@ -139,10 +152,12 @@ fun SettingsScreen(
             color = Palette.Muted,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
-        SectionLabel("Voice control", Modifier.padding(top = 12.dp))
+        SectionLabel("Connected services", Modifier.padding(top = 12.dp))
         Card {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Line("Google Assistant", google.summary(), onClick = onOpenGoogle, clickLabel = "Open Google Assistant settings")
+                HorizontalDivider(color = Palette.Border)
+                Line("Notifications", push.pushSummary(), onClick = onOpenNotifications, clickLabel = "Open notification settings")
             }
         }
         SectionLabel("Account", Modifier.padding(top = 12.dp))

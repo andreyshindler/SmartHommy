@@ -8,6 +8,10 @@ import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.smarthommy.app.data.AutomationsState
 import com.smarthommy.app.data.GoogleState
+import com.smarthommy.app.data.PushState
+import com.smarthommy.app.data.model.PushDevice
+import com.smarthommy.app.data.model.PushStatus
+import com.smarthommy.app.ui.notifications.NotificationsScreen
 import com.smarthommy.app.data.HomeState
 import com.smarthommy.app.data.IntegrationsState
 import com.smarthommy.app.data.TestData
@@ -174,7 +178,8 @@ class ScreenshotTest {
             home = AppJson.decodeFromString<HomeSettings>(TestData.SETTINGS_JSON),
             google = GoogleState(loading = false, status = googleLinked),
             rooms = 3,
-            onOpenGoogle = {}, onOpenRooms = {}, onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
+            push = PushState(loading = false, allowed = true, thisPhoneId = "p1", status = pushStatus),
+            onOpenGoogle = {}, onOpenRooms = {}, onOpenNotifications = {}, onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
         )
     }
 
@@ -208,7 +213,7 @@ class ScreenshotTest {
     fun automationEditor() = capture("automation-editor") {
         val a = automations[1]
         AutomationEditorScreen(
-            ui = EditorUi(AutomationDraft(a.name, a.enabled, a.trigger, a.conditions, a.actions), isNew = false),
+            ui = EditorUi(AutomationDraft(a.name, a.enabled, a.trigger, a.conditions, a.actions + com.smarthommy.app.data.model.Action.Notify("Someone's in the hall")), isNew = false),
             devices = automationDevices, scenes = scenes, settings = automationsState.settings, runs = emptyList(), running = false,
             onEdit = {}, onSave = {}, onDelete = {}, onRun = {}, onBack = {}, now = now, zone = london,
         )
@@ -260,6 +265,18 @@ class ScreenshotTest {
         RoomEditorScreen(
             EditorUi(RoomDraft("Living room", "sofa", setOf("d1", "d3", "d6")), isNew = false),
             "r2", automationDevices, iconRooms, {}, {}, {}, {},
+        )
+    }
+
+    private val pushStatus = AppJson.decodeFromString<PushStatus>(TestData.PUSH_JSON).let {
+        it.copy(devices = listOf(PushDevice("p1", "Pixel 9", "2026-12-01T10:00:00Z", "2026-12-04T11:58:00Z")) + it.devices)
+    }
+
+    @Test
+    fun notifications() = capture("notifications") {
+        NotificationsScreen(
+            PushState(loading = false, allowed = true, thisPhoneId = "p1", status = pushStatus),
+            canAsk = false, now = now, zone = london, onBack = {}, onAllow = {}, onTest = {}, onRemove = {},
         )
     }
 }

@@ -11,6 +11,11 @@ import com.smarthommy.app.data.model.AvailableIntegrationsResponse
 import com.smarthommy.app.data.model.GoogleStatus
 import com.smarthommy.app.data.model.GoogleVisibility
 import com.smarthommy.app.data.model.HomeSettings
+import com.smarthommy.app.data.model.PushDevice
+import com.smarthommy.app.data.model.PushRegistration
+import com.smarthommy.app.data.model.PushStatus
+import com.smarthommy.app.data.model.PushTestResult
+import com.smarthommy.app.data.model.PushToken
 import com.smarthommy.app.data.model.Scene
 import com.smarthommy.app.data.model.SceneInput
 import com.smarthommy.app.data.model.SceneRunResult
@@ -111,6 +116,16 @@ interface ApiService {
     @POST("google/sync") suspend fun syncGoogle(): retrofit2.Response<Unit>
 
     @DELETE("google/link") suspend fun unlinkGoogle(): retrofit2.Response<Unit>
+
+    @GET("push") suspend fun push(): PushStatus
+
+    @POST("push/devices") suspend fun registerPush(@Body body: PushRegistration): PushDevice
+
+    @POST("push/devices/unregister") suspend fun unregisterPush(@Body body: PushToken): retrofit2.Response<Unit>
+
+    @DELETE("push/devices/{id}") suspend fun removePushDevice(@Path("id") id: String): retrofit2.Response<Unit>
+
+    @POST("push/test") suspend fun testPush(): PushTestResult
 }
 
 /** Authenticated HTTP client + Retrofit service for one server. */

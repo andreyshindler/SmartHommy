@@ -5,6 +5,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.smarthommy.app.data.session.SessionState
+import com.smarthommy.app.push.Notifications
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -18,6 +19,8 @@ class SmartHommyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        Notifications.createChannel(this)
+        container.firebase.startFromLastSettings()
         container.scope.launch { container.session.restore() }
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -29,13 +32,18 @@ class SmartHommyApp : Application() {
         container.scope.launch {
             combine(foreground, container.session.state) { fg, s -> fg to s }.collect { (fg, s) ->
                 when {
-                    s is SessionState.LoggedIn && fg -> container.live.start(s.serverUrl)
+                    s is SessionState.LoggedIn && fg -> {
+                        container.live.start(s.serverUrl)
+                        // Keeps this phone registered and notices notifications turned on or off in the system settings.
+                        launch { container.push.refresh() }
+                    }
                     s is SessionState.LoggedOut -> {
                         container.live.stop()
                         container.home.clear()
                         container.integrations.clear()
                         container.automations.clear()
                         container.google.clear()
+                        container.push.clear()
                     }
                     else -> if (s !is SessionState.Loading) container.live.stop()
                 }

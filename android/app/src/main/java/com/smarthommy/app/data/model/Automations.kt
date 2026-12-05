@@ -105,6 +105,10 @@ sealed interface Action {
 
     @Serializable @SerialName("delay")
     data class Delay(val seconds: Int) : Action
+
+    /** A push notification to every phone; a blank title means the automation's name. */
+    @Serializable @SerialName("notify")
+    data class Notify(val message: String, val title: String? = null) : Action
 }
 
 @Serializable

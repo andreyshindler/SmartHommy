@@ -85,6 +85,7 @@ fun describeAction(a: Action, devices: List<Device>, scenes: List<Scene>): Strin
     is Action.Device -> describeCommand(a.command, deviceName(a.deviceId, devices))
     is Action.RunScene -> "Run ${scenes.firstOrNull { it.id == a.sceneId }?.name ?: "a deleted scene"}"
     is Action.Delay -> "Wait ${describeDuration(a.seconds)}"
+    is Action.Notify -> "Notify: “${a.message.ifBlank { "…" }}”"
 }
 
 fun describeDuration(seconds: Int): String = when {

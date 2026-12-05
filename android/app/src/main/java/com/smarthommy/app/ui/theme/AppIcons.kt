@@ -57,6 +57,7 @@ object AppIcons {
     val Film by lazy { icon("film", "M3 5h18v14H3zM7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4") }
     val Door by lazy { icon("door", "M5 21V3h11v18M16 21h3M12 12h.01M3 21h2") }
     val Mic by lazy { icon("mic", "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z", "M5 11a7 7 0 0 0 14 0M12 18v3") }
+    val Bell by lazy { icon("bell", "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0") }
     val Copy by lazy { icon("copy", "M9 9h11v11H9z", "M5 15H4V4h11v1") }
     val Check by lazy { icon("check", "M5 12l5 5 9-10") }
     val Sparkle by lazy { icon("sparkle", "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z") }

@@ -90,6 +90,7 @@ class DescribeTest {
     fun actions() {
         assertEquals("Set Desk lamp to 30%", describeAction(automations[1].actions[0], devices, scenes))
         assertEquals("Wait 5 min", describeAction(automations[1].actions[1], devices, scenes))
+        assertEquals("Notify: “Door open”", describeAction(com.smarthommy.app.data.model.Action.Notify("Door open"), devices, scenes))
         assertEquals("Run Good morning", describeAction(automations[2].actions[0], devices, scenes))
         assertEquals("Run a deleted scene", describeAction(Action.RunScene("gone"), devices, scenes))
         assertEquals("Turn on a removed device", describeAction(Action.Device("gone", Command.SetOn(true).toDeviceCommand()), devices, scenes))

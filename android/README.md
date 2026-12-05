@@ -26,7 +26,7 @@ Kotlin + Jetpack Compose app for the SmartHommy server. It talks to the server's
   <tr>
     <td><img src="../docs/screenshots/rooms.png" width="200" alt="Rooms"></td>
     <td><img src="../docs/screenshots/room-editor.png" width="200" alt="Room editor"></td>
-    <td></td>
+    <td><img src="../docs/screenshots/notifications.png" width="200" alt="Notifications"></td>
   </tr>
 </table>
 
@@ -52,10 +52,11 @@ For a server on your computer during development: debug builds allow plain `http
 |---|---|
 | Home | Greeting, live connection badge, inside temperature / humidity / power now, room filter, device tiles with quick on/off |
 | Device | Controls generated from the device's capabilities: power, brightness pill, white presets + slider, colours, thermostat dial and modes, blinds position, lock state, sensor readings. The menu renames the device, picks or creates its room, and marks favourites |
-| Automations | Automations with their WHEN / THEN, last and next run, problems and an on/off switch; scenes as tiles you tap to run. The automation editor picks a trigger (time and days, sunrise/sunset with an offset, or a device state held for some minutes), optional conditions (time window, days, dark/light, device state) and steps (control a device, run a scene, wait), and shows recent runs. The scene editor picks devices and what each should do |
+| Automations | Automations with their WHEN / THEN, last and next run, problems and an on/off switch; scenes as tiles you tap to run. The automation editor picks a trigger (time and days, sunrise/sunset with an offset, or a device state held for some minutes), optional conditions (time window, days, dark/light, device state) and steps (control a device, run a scene, wait, send a notification), and shows recent runs. The scene editor picks devices and what each should do |
 | Integrations | Connected integrations with status, device count, last sync and instant-update state, plus Sync / Settings / Remove. The connect form is generated from the JSON Schema each integration publishes, so a new backend integration shows up here without an app update |
-| Settings | Rooms, home time zone and location (for schedules and sunrise/sunset; search a town or type coordinates), Google Assistant, server, account, live-update status, sign out, version |
+| Settings | Rooms, home time zone and location (for schedules and sunrise/sunset; search a town or type coordinates), Google Assistant, notifications, server, account, live-update status, sign out, version |
 | Rooms | Rooms in Home-tab order with their device counts; move one up or down, or open it to rename it, pick an icon, tick the devices in it (devices from another room move over) or delete it |
+| Notifications | Whether push notifications are on for this phone (with the permission prompt or a link to the system settings), Send a test, and the phones that get them, with a way to remove an old one. Firebase starts with settings from your server, so nothing Firebase-specific is built into the app |
 | Google Assistant | Whether Google is linked (and when it was last used), whether instant updates and unlocking by voice are on, Sync now / Unlink, and a switch per device and scene for what Google sees. Before linking, it walks through setup and shows the addresses to paste into Google's console, with copy buttons |
 
 Changes show up immediately: commands are applied optimistically and confirmed (or rolled back with a message) by the server's reply. While the app is open, a WebSocket streams device, integration and automation-run changes. It disconnects in the background and catches up with a refresh when it reconnects.

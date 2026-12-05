@@ -3,6 +3,8 @@ package com.smarthommy.app
 import android.content.Context
 import com.smarthommy.app.data.AutomationsRepository
 import com.smarthommy.app.data.GoogleRepository
+import com.smarthommy.app.data.PushRepository
+import com.smarthommy.app.push.FirebasePush
 import com.smarthommy.app.data.HomeRepository
 import com.smarthommy.app.data.IntegrationsRepository
 import com.smarthommy.app.data.network.ApiClient
@@ -50,6 +52,8 @@ class AppContainer(context: Context) {
     val integrations = IntegrationsRepository(::api, home)
     val automations = AutomationsRepository(::api)
     val google = GoogleRepository(::api)
+    val firebase = FirebasePush(context)
+    val push = PushRepository(::api, firebase)
 
     val live: LiveUpdates by lazy {
         LiveUpdates(
