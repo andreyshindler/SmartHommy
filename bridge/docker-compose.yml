@@ -1,0 +1,15 @@
+# SmartHommy home bridge on a Raspberry Pi (or any always-on Linux machine at home).
+# Usage: see bridge/README.md
+services:
+  bridge:
+    build: .
+    restart: unless-stopped
+    # Host networking: finding speakers needs multicast (mDNS) on the home network,
+    # and the speakers fetch announcements from the bridge's own address.
+    network_mode: host
+    env_file: .env
+    volumes:
+      - bridge_data:/data
+
+volumes:
+  bridge_data:

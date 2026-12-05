@@ -92,7 +92,8 @@ Access tokens last 15 minutes. Refresh tokens last 30 days, can be used once, an
 | `GET /api/v1/devices?room=<id>` | devices |
 | `GET /api/v1/devices/:id` | one device |
 | `PATCH /api/v1/devices/:id` `{name?, roomId?, favourite?}` | rename (`null` restores the vendor name), move, favourite |
-| `POST /api/v1/devices/:id/commands` | e.g. `{"capability":"Brightness","params":{"brightness":40}}` → updated device |
+| `POST /api/v1/devices/:id/commands` | e.g. `{"capability":"Brightness","params":{"brightness":40}}` → updated device. If the device itself refuses or can't be reached, 502 with the reason |
+| `POST /api/v1/devices/announce` `{deviceIds, message, volume?}` | speak a message on one or more speakers (up to 300 characters; `volume` 0–100 just for the announcement) → 204, or 502 with what went wrong |
 | `GET/POST /api/v1/rooms`, `PATCH/DELETE /api/v1/rooms/:id` | rooms (new ones go last; deleting one leaves its devices without a room) |
 | `PUT /api/v1/rooms/order` `{ids}` | put the rooms in this order (every room, once each) |
 | `GET /api/v1/integrations` | connected integrations (secrets masked), with live `health` (e.g. whether instant updates are connected) |
@@ -116,6 +117,7 @@ Access tokens last 15 minutes. Refresh tokens last 30 days, can be used once, an
 | `POST /api/v1/push/test` | send a test notification to every phone |
 | `GET /api/v1/presence` | who's home: `anyoneHome` (null while no phone reports) and each phone |
 | `PUT /api/v1/presence/phones/:id` `{name, home}`, `DELETE /api/v1/presence/phones/:id` | a phone (its own UUID) reports arriving or leaving; stop counting a phone |
+| `GET /api/v1/bridge` (WebSocket) | the home bridge connects here with `Authorization: Bearer <bridge token>` (see "Home bridge & Google Cast speakers") |
 | `GET /api/v1/ws` (WebSocket) | live events: `device.state`, `device.added`, `device.updated`, `device.removed`, `rooms.changed`, `presence.changed`, `integration.status`, `scene.ran`, `automation.ran` |
 
 Commands per capability:
@@ -128,6 +130,8 @@ Commands per capability:
 {"capability":"Thermostat","params":{"target":21.5,"mode":"heat"|"off"}}
 {"capability":"OpenClose","params":{"percent":0-100}}   // or {"action":"open"|"close"|"stop"}
 {"capability":"Lock","params":{"locked":true}}
+{"capability":"Volume","params":{"level":0-100}}          // or {"muted":true}; raising the level unmutes
+{"capability":"Media","params":{"action":"play"|"pause"|"stop"}}
 ```
 
 ## Scenes and automations
@@ -162,7 +166,8 @@ An automation has one trigger, optional conditions (all must hold) and actions t
     {"type": "device", "deviceId": "<uuid>", "command": {"capability": "Brightness", "params": {"brightness": 30}}},
     {"type": "delay", "seconds": 300},
     {"type": "scene", "sceneId": "<uuid>"},
-    {"type": "notify", "title": "Hall", "message": "Someone's in the hall"}   // push notification; title defaults to the name
+    {"type": "notify", "title": "Hall", "message": "Someone's in the hall"},  // push notification; title defaults to the name
+    {"type": "announce", "deviceIds": ["<uuid>"], "message": "Someone's in the hall", "volume": 60}  // speak on speakers; volume optional
   ]
 }
 ```
@@ -172,6 +177,17 @@ Attributes for device triggers and state conditions: `on`, `brightness`, `kelvin
 **Arrive and leave** come from the phones: the app watches a circle around the home location (Android geofencing) and reports crossing it to `PUT /presence/phones/:id`. "Arrive" runs when the first person gets home, "leave" when the last one goes. Neither runs when presence first becomes known, nor when a phone is removed. Presence conditions don't hold while no phone reports.
 
 A device trigger fires when the device changes *into* the matching state (with `forMinutes`, once it has stayed there that long), not on every report while it matches. Sunrise and sunset need the home location (`PATCH /settings`). An automation that has run 20 times in the last 10 minutes is skipped (and the skip logged once) until older runs age out, so one whose actions trigger it again can't loop.
+
+## Home bridge & Google Cast speakers
+
+Google doesn't offer a cloud API for Nest speakers, but every Google / Nest speaker, Nest Hub and Chromecast speaks Google Cast on your home network. The **home bridge** (`../bridge/`) is a small service for a Raspberry Pi (or any always-on computer) at home: it finds the speakers on the LAN, controls them, and keeps one outgoing WebSocket open to this server, so nothing at home is exposed to the internet and no port forwarding is needed.
+
+1. On the Pi, follow `bridge/README.md` (`docker compose up -d --build`). The first start prints a **bridge token**.
+2. In the app, **Integrations → Add → Google Cast speakers**, paste the token. The server waits a few seconds for the bridge to connect and imports the speakers it found (speaker groups too).
+
+Speakers get `Volume` and `Media` capabilities: volume and mute, play / pause / stop, and what's playing. **Announcements** (`POST /devices/announce`, or an automation's announce step) turn the text into speech, play it on each speaker at once and put the volume back afterwards. An announcement interrupts whatever the speaker was playing; it doesn't resume it.
+
+While the bridge is disconnected its speakers show as offline and commands return 502. The bridge reconnects by itself; `GET /integrations` shows whether it's connected under `health`.
 
 ## Google Assistant
 

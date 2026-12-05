@@ -130,6 +130,7 @@ The **Integrations** screen lists whatever the backend reports through `GET /int
 - Because the canonical model mirrors Google traits, this is mostly a thin translation layer. It exposes **all** devices, including Tuya ones, to Google.
 
 **B. Control Google / Nest devices *from* SmartHommy**
+- **Nest speakers, Nest Hubs and Chromecasts** (built): Google has no cloud API for them, so a small **home bridge** on a Raspberry Pi talks Google Cast to them on the LAN and connects out to the VPS over a WebSocket. It handles volume, playback and spoken announcements.
 - **Nest devices** (thermostats, cameras, doorbells): use the **Smart Device Management (SDM) API**. It requires registering for Google's Device Access program, which has a one-time fee, and uses Pub/Sub for events.
 - **Other devices in your Google Home** (Matter and third-party): Google's **Home APIs for Android** let an Android app control devices in the user's Google Home **from the phone**. These calls run on the device rather than on the VPS, so the app needs a small "on-device integration" bridge that reports state back to the backend.
 - Confirm current availability and terms for both before you build, because Google changes these programs often.
@@ -255,4 +256,5 @@ smarthommy/
 - [x] Arrive / leave home: each phone that turns it on watches a geofence around the home location and reports only home or away; triggers fire when the first person gets home and when the last one leaves, plus a someone home / nobody home condition
 - [x] Offline cache: the last confirmed home is saved on the phone, shown at once on start and kept on screen (marked "as of") while the server can't be reached
 - [x] Home-screen widget (favourite devices, tap to switch) and three Quick Settings tiles, each switching a device or running a scene
-- [ ] Next: Google / Nest devices through Device Access (needs the one-off Device Access sign-up)
+- [x] Google / Nest speakers through a home bridge on a Raspberry Pi: Google Cast over the LAN (discovery, volume, mute, play/pause/stop, what's playing), spoken announcements from automations and the API, one outgoing WebSocket to the server
+- [ ] Next: speaker controls and the Announce step in the Android app

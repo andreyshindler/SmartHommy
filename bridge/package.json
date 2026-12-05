@@ -1,0 +1,29 @@
+{
+  "name": "smarthommy-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SmartHommy home bridge: reaches devices on the home network (Google Cast speakers) for a SmartHommy server elsewhere",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "multicast-dns": "^7.2.5",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/multicast-dns": "^7.2.4",
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

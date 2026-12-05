@@ -9,3 +9,4 @@ Self-hosted smart home controller: an Android app plus a server on your VPS, wit
 | Backend (TypeScript): run, API, connect Tuya | [backend/README.md](backend/README.md) |
 | Deploy to a VPS | [deploy/README.md](deploy/README.md) |
 | Android app: build, install, sign in | [android/README.md](android/README.md) |
+| Home bridge (Raspberry Pi) for Google Nest speakers | [bridge/README.md](bridge/README.md) |
