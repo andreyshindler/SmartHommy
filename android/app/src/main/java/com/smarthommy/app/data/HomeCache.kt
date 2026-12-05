@@ -32,7 +32,7 @@ object NoHomeCache : HomeCache {
 }
 
 /** One JSON file in the app's private storage, replaced whole so a crash mid-write can't leave half a file. */
-class FileHomeCache(private val file: File) : HomeCache {
+class FileHomeCache(private val file: File, private val onChange: suspend () -> Unit = {}) : HomeCache {
     @Volatile private var memory: HomeSnapshot? = null
 
     override suspend fun read(): HomeSnapshot? = memory ?: withContext(Dispatchers.IO) {
@@ -50,10 +50,12 @@ class FileHomeCache(private val file: File) : HomeCache {
                 tmp.renameTo(file)
             }
         }
+        onChange()
     }
 
     override suspend fun clear() {
         memory = null
         withContext(Dispatchers.IO) { file.delete() }
+        onChange()
     }
 }

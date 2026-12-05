@@ -64,6 +64,7 @@ fun SettingsRoute(
     onOpenRooms: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenPresence: () -> Unit,
+    onOpenQuick: () -> Unit,
     onMessage: suspend (String) -> Unit,
 ) {
     val container = appContainer()
@@ -95,6 +96,8 @@ fun SettingsRoute(
         onOpenNotifications = onOpenNotifications,
         presence = presence,
         onOpenPresence = onOpenPresence,
+        quickTiles = container.tileSlots.all().count { it != null },
+        onOpenQuick = onOpenQuick,
         onTimeZone = { tz -> scope.launch { container.automations.setTimeZone(tz)?.let { onMessage(it) } } },
         onLocation = { lat, lon ->
             scope.launch {
@@ -132,6 +135,8 @@ fun SettingsScreen(
     onOpenNotifications: () -> Unit,
     presence: PresenceState,
     onOpenPresence: () -> Unit,
+    quickTiles: Int,
+    onOpenQuick: () -> Unit,
     onTimeZone: (String) -> Unit,
     onLocation: (Double?, Double?) -> Unit,
     onSignOut: () -> Unit,
@@ -167,6 +172,13 @@ fun SettingsScreen(
                         else -> "Not set"
                     },
                     onClick = home?.let { { editLocation = true } },
+                )
+                HorizontalDivider(color = Palette.Border)
+                Line(
+                    "Widget & tiles",
+                    when (quickTiles) { 0 -> "Set up"; 1 -> "1 tile"; else -> "$quickTiles tiles" },
+                    onClick = onOpenQuick,
+                    clickLabel = "Open widget and Quick Settings tiles",
                 )
             }
         }

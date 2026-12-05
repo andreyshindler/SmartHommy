@@ -48,6 +48,7 @@ class SmartHommyApp : Application() {
                         container.google.clear()
                         container.push.clear()
                         container.presence.clear()
+                        container.tileSlots.clear()
                     }
                     s is SessionState.LoggedIn -> {
                         // Going to the background: keep the home as it is now for next time.

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SmartHommy</string>
+    <string name="widget_description">Your favourite devices; tap one to switch it</string>
+    <string name="tile_1">SmartHommy 1</string>
+    <string name="tile_2">SmartHommy 2</string>
+    <string name="tile_3">SmartHommy 3</string>
 </resources>

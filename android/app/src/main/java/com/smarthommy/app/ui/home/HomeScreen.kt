@@ -59,6 +59,7 @@ import com.smarthommy.app.ui.components.appChipColors
 import com.smarthommy.app.ui.components.PillToggle
 import com.smarthommy.app.ui.components.StatTile
 import com.smarthommy.app.ui.isOn
+import com.smarthommy.app.ui.toggleCommand
 import com.smarthommy.app.ui.pretty
 import com.smarthommy.app.ui.statusLine
 import com.smarthommy.app.ui.theme.AppIcons
@@ -78,14 +79,7 @@ fun HomeRoute(vm: HomeViewModel, onOpenDevice: (String) -> Unit, onAddIntegratio
         live = live,
         refreshing = refreshing,
         onRefresh = vm::refresh,
-        onToggle = { device ->
-            val cmd = if (device.cap<OnOff>() != null) {
-                Command.SetOn(device.isOn() != true)
-            } else {
-                Command.SetThermostat(mode = if (device.isOn() == true) "off" else "heat")
-            }
-            vm.send(device.id, cmd)
-        },
+        onToggle = { device -> vm.send(device.id, device.toggleCommand()) },
         onOpenDevice = onOpenDevice,
         onAddIntegration = onAddIntegration,
     )

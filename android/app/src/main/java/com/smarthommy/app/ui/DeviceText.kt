@@ -26,6 +26,13 @@ fun sensorLabel(kind: String): String = when (kind) {
 /** Is the device "on" for the purpose of its tile highlight and toggle? Null if it can't be switched. */
 fun Device.isOn(): Boolean? = cap<OnOff>()?.state?.on ?: cap<Thermostat>()?.let { it.state.mode != "off" }
 
+/** What a tap on the device's tile (or widget button, or Quick Settings tile) sends. */
+fun Device.toggleCommand(): com.smarthommy.app.data.model.Command = if (cap<OnOff>() != null) {
+    com.smarthommy.app.data.model.Command.SetOn(isOn() != true)
+} else {
+    com.smarthommy.app.data.model.Command.SetThermostat(mode = if (isOn() == true) "off" else "heat")
+}
+
 fun Device.canToggle(): Boolean = cap<OnOff>() != null || cap<Thermostat>()?.modes?.contains("off") == true
 
 /** One-line status under the device name, like "On · 80%" or "Heating to 22°". */

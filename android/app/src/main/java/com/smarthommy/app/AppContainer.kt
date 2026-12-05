@@ -7,6 +7,8 @@ import com.smarthommy.app.data.FileHomeCache
 import com.smarthommy.app.data.PresenceRepository
 import com.smarthommy.app.data.PushRepository
 import com.smarthommy.app.presence.GeofencePresence
+import com.smarthommy.app.quick.QuickControls
+import com.smarthommy.app.quick.TileSlots
 import com.smarthommy.app.push.FirebasePush
 import com.smarthommy.app.data.HomeRepository
 import com.smarthommy.app.data.IntegrationsRepository
@@ -52,7 +54,9 @@ class AppContainer(context: Context) {
     }
 
     /** The home last seen, so the app (and its widgets) open with something to show, also offline. */
-    val homeCache = FileHomeCache(java.io.File(context.filesDir, "home.json"))
+    val homeCache = FileHomeCache(java.io.File(context.filesDir, "home.json")) { quick.redraw() }
+    val quick = QuickControls(context, this)
+    val tileSlots = TileSlots(context)
     val home = HomeRepository(::api, homeCache)
     val integrations = IntegrationsRepository(::api, home)
     val automations = AutomationsRepository(::api)

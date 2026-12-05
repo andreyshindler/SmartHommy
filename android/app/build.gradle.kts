@@ -72,6 +72,9 @@ dependencies {
     implementation(libs.firebase.messaging)
     // Arrive / leave home (geofencing).
     implementation(libs.play.services.location)
+    // Home-screen widget.
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -49,6 +49,7 @@ import com.smarthommy.app.ui.login.LoginRoute
 import com.smarthommy.app.ui.google.GoogleRoute
 import com.smarthommy.app.ui.notifications.NotificationsRoute
 import com.smarthommy.app.ui.presence.PresenceRoute
+import com.smarthommy.app.ui.quick.QuickControlsRoute
 import com.smarthommy.app.ui.rooms.RoomEditorRoute
 import com.smarthommy.app.ui.rooms.RoomsRoute
 import com.smarthommy.app.ui.settings.SettingsRoute
@@ -57,7 +58,16 @@ import com.smarthommy.app.ui.theme.Palette
 import com.smarthommy.app.ui.theme.SmartHommyTheme
 
 class MainActivity : ComponentActivity() {
+    /** A screen to open, asked for by a Quick Settings tile that isn't set up yet. */
+    private val open = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        open.value = intent.getStringExtra(EXTRA_OPEN)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) open.value = intent.getStringExtra(EXTRA_OPEN)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Palette.Ground.toArgb()),
             navigationBarStyle = SystemBarStyle.dark(Palette.NavBar.toArgb()),
@@ -71,10 +81,15 @@ class MainActivity : ComponentActivity() {
                         CircularProgressIndicator()
                     }
                     is SessionState.LoggedOut -> LoginRoute(s.message)
-                    is SessionState.LoggedIn -> SignedInApp()
+                    is SessionState.LoggedIn -> SignedInApp(open.value) { open.value = null }
                 }
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_OPEN = "open"
+        const val OPEN_QUICK_CONTROLS = "quick-controls"
     }
 }
 
@@ -87,6 +102,7 @@ private object Routes {
     const val ROOMS = "settings/rooms"
     const val NOTIFICATIONS = "settings/notifications"
     const val PRESENCE = "settings/presence"
+    const val QUICK = "settings/quick"
     const val ROOM = "room/{id}"
     fun room(id: String?) = "room/${id ?: NEW}"
     const val DEVICE = "device/{id}"
@@ -111,8 +127,12 @@ private val tabs = listOf(
 )
 
 @Composable
-private fun SignedInApp() {
+private fun SignedInApp(open: String?, onOpened: () -> Unit) {
     val nav = rememberNavController()
+    LaunchedEffect(open) {
+        if (open == MainActivity.OPEN_QUICK_CONTROLS) nav.navigate(Routes.QUICK)
+        if (open != null) onOpened()
+    }
     val snackbar = remember { SnackbarHostState() }
     val homeVm = containerViewModel { HomeViewModel(it.home, it.live) }
     LaunchedEffect(homeVm) { homeVm.messages.collect { snackbar.showSnackbar(it) } }
@@ -192,11 +212,15 @@ private fun SignedInApp() {
                     onOpenRooms = { nav.navigate(Routes.ROOMS) },
                     onOpenNotifications = { nav.navigate(Routes.NOTIFICATIONS) },
                     onOpenPresence = { nav.navigate(Routes.PRESENCE) },
+                    onOpenQuick = { nav.navigate(Routes.QUICK) },
                     onMessage = { snackbar.showSnackbar(it) },
                 )
             }
             composable(Routes.NOTIFICATIONS) {
                 NotificationsRoute(onBack = { nav.popBackStack() }, onMessage = { snackbar.showSnackbar(it) })
+            }
+            composable(Routes.QUICK) {
+                QuickControlsRoute(onBack = { nav.popBackStack() }, onMessage = { snackbar.showSnackbar(it) })
             }
             composable(Routes.PRESENCE) {
                 PresenceRoute(onBack = { nav.popBackStack() }, onMessage = { snackbar.showSnackbar(it) })

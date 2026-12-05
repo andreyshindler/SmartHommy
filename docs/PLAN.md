@@ -254,4 +254,5 @@ smarthommy/
 - [x] Push notifications: Firebase Cloud Messaging set up from the server (no google-services.json in the app), phones register themselves, Notify step in automations, Notifications screen with a test
 - [x] Arrive / leave home: each phone that turns it on watches a geofence around the home location and reports only home or away; triggers fire when the first person gets home and when the last one leaves, plus a someone home / nobody home condition
 - [x] Offline cache: the last confirmed home is saved on the phone, shown at once on start and kept on screen (marked "as of") while the server can't be reached
-- [ ] Next: widgets / Quick Settings tiles
+- [x] Home-screen widget (favourite devices, tap to switch) and three Quick Settings tiles, each switching a device or running a scene
+- [ ] Next: Google / Nest devices through Device Access (needs the one-off Device Access sign-up)

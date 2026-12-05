@@ -13,6 +13,8 @@ import com.smarthommy.app.data.model.PushDevice
 import com.smarthommy.app.data.model.PushStatus
 import com.smarthommy.app.ui.notifications.NotificationsScreen
 import com.smarthommy.app.ui.presence.PresenceScreen
+import com.smarthommy.app.ui.quick.QuickControlsScreen
+import com.smarthommy.app.quick.TileTarget
 import com.smarthommy.app.data.PresenceState
 import com.smarthommy.app.data.model.PresenceStatus
 import com.smarthommy.app.data.HomeState
@@ -197,7 +199,7 @@ class ScreenshotTest {
             rooms = 3,
             push = PushState(loading = false, allowed = true, thisPhoneId = "p1", status = pushStatus),
             presence = presenceState,
-            onOpenGoogle = {}, onOpenRooms = {}, onOpenNotifications = {}, onOpenPresence = {}, onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
+            onOpenGoogle = {}, onOpenRooms = {}, onOpenNotifications = {}, onOpenPresence = {}, quickTiles = 2, onOpenQuick = {}, onTimeZone = {}, onLocation = { _, _ -> }, onSignOut = {},
         )
     }
 
@@ -316,6 +318,15 @@ class ScreenshotTest {
         PresenceScreen(
             presenceState.copy(hasBackgroundLocation = false), homeSet = true, settingsLoaded = true, now = now, zone = london,
             onBack = {}, onToggle = {}, onAllowAllTheTime = {}, onRemove = {},
+        )
+    }
+
+    @Test
+    fun quickControls() = capture("quick-controls") {
+        QuickControlsScreen(
+            slots = listOf(TileTarget.Device("d1", "Desk lamp"), TileTarget.Scene("s2", "Movie night"), null),
+            devices = devices, scenes = scenes, canAddTile = true, canPinWidget = true,
+            onBack = {}, onSet = { _, _ -> }, onAddTile = {}, onPinWidget = {},
         )
     }
 }

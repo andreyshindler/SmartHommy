@@ -106,16 +106,18 @@ class HomeRepository(
         runCatching { cache.write(HomeSnapshot(clock(), s.rooms, s.devices, s.integrations)) }
     }
 
-    suspend fun send(deviceId: String, command: Command) {
-        val before = _state.value.device(deviceId) ?: return
+    /** Applies the command at once, then the server's answer; on failure puts it back and returns (and posts) the message. */
+    suspend fun send(deviceId: String, command: Command): Failure {
+        val before = _state.value.device(deviceId) ?: return "That device is gone"
         replace(before.applying(command))
-        try {
+        return try {
             replace(api().command(deviceId, command.toJson()))
+            null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             replace(before)
-            _messages.tryEmit("${before.name}: ${e.userMessage()}")
+            "${before.name}: ${e.userMessage()}".also { _messages.tryEmit(it) }
         }
     }
 

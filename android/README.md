@@ -31,7 +31,7 @@ Kotlin + Jetpack Compose app for the SmartHommy server. It talks to the server's
   <tr>
     <td><img src="../docs/screenshots/presence.png" width="200" alt="Arrive and leave"></td>
     <td><img src="../docs/screenshots/presence-permission.png" width="200" alt="Arrive and leave, asking for location all the time"></td>
-    <td></td>
+    <td><img src="../docs/screenshots/quick-controls.png" width="200" alt="Widget and Quick Settings tiles"></td>
   </tr>
 </table>
 
@@ -59,10 +59,11 @@ For a server on your computer during development: debug builds allow plain `http
 | Device | Controls generated from the device's capabilities: power, brightness pill, white presets + slider, colours, thermostat dial and modes, blinds position, lock state, sensor readings. The menu renames the device, picks or creates its room, and marks favourites |
 | Automations | Automations with their WHEN / THEN, last and next run, problems and an on/off switch; scenes as tiles you tap to run. The automation editor picks a trigger (time and days, sunrise/sunset with an offset, a device state held for some minutes, or the first person getting home / the last one leaving), optional conditions (time window, days, dark/light, someone home / nobody home, device state) and steps (control a device, run a scene, wait, send a notification), and shows recent runs. The scene editor picks devices and what each should do |
 | Integrations | Connected integrations with status, device count, last sync and instant-update state, plus Sync / Settings / Remove. The connect form is generated from the JSON Schema each integration publishes, so a new backend integration shows up here without an app update |
-| Settings | Rooms, home time zone and location (for schedules and sunrise/sunset; search a town or type coordinates), Google Assistant, notifications, arrive & leave, server, account, live-update status, sign out, version |
+| Settings | Rooms, home time zone and location (for schedules and sunrise/sunset; search a town or type coordinates), widget & tiles, Google Assistant, notifications, arrive & leave, server, account, live-update status, sign out, version |
 | Rooms | Rooms in Home-tab order with their device counts; move one up or down, or open it to rename it, pick an icon, tick the devices in it (devices from another room move over) or delete it |
 | Notifications | Whether push notifications are on for this phone (with the permission prompt or a link to the system settings), Send a test, and the phones that get them, with a way to remove an old one. Firebase starts with settings from your server, so nothing Firebase-specific is built into the app |
 | Arrive & leave | Turns this phone on for arrive / leave automations, with the location prompts (Android asks for "while using the app" first, then "all the time" on a separate screen). Shows whether you're home or away and every phone that reports, with a way to remove an old one. Android geofencing watches a 150 m circle around the home location from Settings; the phone only sends "home" or "away" to your server, never where it is. The circle is put back after a reboot, an app update or location being switched off and on |
+| Widget & tiles | Three Quick Settings tiles (SmartHommy 1–3), each set to switch a device or run a scene, with an Add button on Android 13+. The tile shows the device's name and On / Off and flips at once when tapped. And the home-screen widget: up to six favourite devices (or the first switchable ones) with their state; tap one to switch it, or the refresh button. Both read the home saved on the phone, so they draw instantly, and work with the app closed. The widget fetches fresh states every 30 minutes if they're older than 15 |
 | Google Assistant | Whether Google is linked (and when it was last used), whether instant updates and unlocking by voice are on, Sync now / Unlink, and a switch per device and scene for what Google sees. Before linking, it walks through setup and shows the addresses to paste into Google's console, with copy buttons |
 
 Changes show up immediately: commands are applied optimistically and confirmed (or rolled back with a message) by the server's reply. While the app is open, a WebSocket streams device, integration and automation-run changes. It disconnects in the background and catches up with a refresh when it reconnects.
