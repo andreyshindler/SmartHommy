@@ -33,6 +33,10 @@ Kotlin + Jetpack Compose app for the SmartHommy server. It talks to the server's
     <td><img src="../docs/screenshots/presence-permission.png" width="200" alt="Arrive and leave, asking for location all the time"></td>
     <td><img src="../docs/screenshots/quick-controls.png" width="200" alt="Widget and Quick Settings tiles"></td>
   </tr>
+  <tr>
+    <td><img src="../docs/screenshots/device-speaker.png" width="200" alt="Speaker controls and announcements"></td>
+    <td><img src="../docs/screenshots/automation-announce.png" width="200" alt="Automation with an Announce step"></td>
+  </tr>
 </table>
 
 More in [docs/screenshots](../docs/screenshots). They're rendered from the real screens with sample data by `./gradlew :app:recordRoborazziDebug`, and CI uploads a fresh set on every run.
@@ -56,8 +60,8 @@ For a server on your computer during development: debug builds allow plain `http
 | Screen | What it does |
 |---|---|
 | Home | Greeting, live connection badge, inside temperature / humidity / power now, room filter, device tiles with quick on/off |
-| Device | Controls generated from the device's capabilities: power, brightness pill, white presets + slider, colours, thermostat dial and modes, blinds position, lock state, sensor readings. The menu renames the device, picks or creates its room, and marks favourites |
-| Automations | Automations with their WHEN / THEN, last and next run, problems and an on/off switch; scenes as tiles you tap to run. The automation editor picks a trigger (time and days, sunrise/sunset with an offset, a device state held for some minutes, or the first person getting home / the last one leaving), optional conditions (time window, days, dark/light, someone home / nobody home, device state) and steps (control a device, run a scene, wait, send a notification), and shows recent runs. The scene editor picks devices and what each should do |
+| Device | Controls generated from the device's capabilities: power, brightness pill, white presets + slider, colours, thermostat dial and modes, blinds position, lock state, sensor readings; for speakers, what's playing with play / pause / stop, volume and mute, and an Announce box that speaks what you type. The menu renames the device, picks or creates its room, and marks favourites |
+| Automations | Automations with their WHEN / THEN, last and next run, problems and an on/off switch; scenes as tiles you tap to run. The automation editor picks a trigger (time and days, sunrise/sunset with an offset, a device state held for some minutes, or the first person getting home / the last one leaving), optional conditions (time window, days, dark/light, someone home / nobody home, device state) and steps (control a device, run a scene, wait, send a notification, announce on speakers), and shows recent runs. The scene editor picks devices and what each should do |
 | Integrations | Connected integrations with status, device count, last sync and instant-update state, plus Sync / Settings / Remove. The connect form is generated from the JSON Schema each integration publishes, so a new backend integration shows up here without an app update |
 | Settings | Rooms, home time zone and location (for schedules and sunrise/sunset; search a town or type coordinates), widget & tiles, Google Assistant, notifications, arrive & leave, server, account, live-update status, sign out, version |
 | Rooms | Rooms in Home-tab order with their device counts; move one up or down, or open it to rename it, pick an icon, tick the devices in it (devices from another room move over) or delete it |

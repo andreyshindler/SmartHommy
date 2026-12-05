@@ -52,6 +52,20 @@ sealed interface Command {
             action?.let { b.put("action", it) }
         }
     }
+
+    data class SetVolume(val level: Int? = null, val muted: Boolean? = null) : Command {
+        override val capability = "Volume"
+        override fun params(b: kotlinx.serialization.json.JsonObjectBuilder) {
+            level?.let { b.put("level", it.coerceIn(0, 100)) }
+            muted?.let { b.put("muted", it) }
+        }
+    }
+
+    /** action: "play" | "pause" | "stop". */
+    data class MediaAction(val action: String) : Command {
+        override val capability = "Media"
+        override fun params(b: kotlinx.serialization.json.JsonObjectBuilder) { b.put("action", action) }
+    }
 }
 
 /**
@@ -79,6 +93,18 @@ fun Device.applying(cmd: Command): Device = copy(
                     },
                 ),
             )
+            cmd is Command.SetVolume && c is Volume -> c.copy(
+                state = Volume.State(
+                    level = cmd.level?.coerceIn(0, 100) ?: c.state.level,
+                    // Turning the volume up unmutes, as on the speaker itself.
+                    muted = cmd.muted ?: if (cmd.level != null && cmd.level > 0) false else c.state.muted,
+                ),
+            )
+            cmd is Command.MediaAction && c is Media -> when {
+                cmd.action == "stop" -> c.copy(state = Media.State("idle"))
+                c.state.status == "idle" -> c // nothing loaded to play or pause
+                else -> c.copy(state = c.state.copy(status = if (cmd.action == "play") "playing" else "paused"))
+            }
             else -> c
         }
     },

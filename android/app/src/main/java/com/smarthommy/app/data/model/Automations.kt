@@ -117,6 +117,10 @@ sealed interface Action {
     /** A push notification to every phone; a blank title means the automation's name. */
     @Serializable @SerialName("notify")
     data class Notify(val message: String, val title: String? = null) : Action
+
+    /** Speaks [message] on speakers; [volume] (0–100) only for the announcement, then it's put back. */
+    @Serializable @SerialName("announce")
+    data class Announce(val deviceIds: List<String>, val message: String, val volume: Int? = null) : Action
 }
 
 @Serializable

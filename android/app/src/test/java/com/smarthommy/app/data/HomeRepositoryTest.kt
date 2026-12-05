@@ -197,6 +197,19 @@ class HomeRepositoryTest {
         assertNull(repo.state.value.device("d2")!!.roomId)
     }
 
+    @Test
+    fun `announcing sends the message and reports why it failed`() = runTest {
+        server.enqueue(MockResponse.Builder().code(204).build())
+        assertNull(repo.announce(listOf("d8"), "  Dinner's ready ", 60))
+        val request = server.takeRequest()
+        assertEquals("POST" to "/api/v1/devices/announce", request.method to request.target)
+        assertEquals("""{"deviceIds":["d8"],"message":"Dinner's ready","volume":60}""", request.body!!.utf8())
+
+        json("""{"error":"Bad Gateway","message":"The home bridge isn’t connected"}""", code = 502)
+        assertEquals("The home bridge isn’t connected", repo.announce(listOf("d8"), "Hello"))
+        assertEquals("""{"deviceIds":["d8"],"message":"Hello"}""", server.takeRequest().body!!.utf8())
+    }
+
     private class MemoryCache(var saved: HomeSnapshot? = null) : HomeCache {
         override suspend fun read() = saved
         override suspend fun write(snapshot: HomeSnapshot) {

@@ -246,6 +246,7 @@ fun DeviceTile(device: Device, onToggle: () -> Unit, onOpen: () -> Unit) {
 fun integrationLabel(id: String) = when (id) {
     "tuya" -> "Tuya"
     "google" -> "Google"
+    "cast" -> "Google Cast"
     else -> id.replaceFirstChar { it.uppercase() }
 }
 

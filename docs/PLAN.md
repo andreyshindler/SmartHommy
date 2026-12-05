@@ -257,4 +257,4 @@ smarthommy/
 - [x] Offline cache: the last confirmed home is saved on the phone, shown at once on start and kept on screen (marked "as of") while the server can't be reached
 - [x] Home-screen widget (favourite devices, tap to switch) and three Quick Settings tiles, each switching a device or running a scene
 - [x] Google / Nest speakers through a home bridge on a Raspberry Pi: Google Cast over the LAN (discovery, volume, mute, play/pause/stop, what's playing), spoken announcements from automations and the API, one outgoing WebSocket to the server
-- [ ] Next: speaker controls and the Announce step in the Android app
+- [x] Android speaker controls: what's playing, play / pause / stop, volume and mute, announce from the device screen; Announce step in automations; volume and playback in scenes and automation steps

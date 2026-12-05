@@ -1,5 +1,6 @@
 package com.smarthommy.app.data
 
+import com.smarthommy.app.data.model.AnnounceRequest
 import com.smarthommy.app.data.model.AppJson
 import com.smarthommy.app.data.model.Command
 import com.smarthommy.app.data.model.Device
@@ -119,6 +120,17 @@ class HomeRepository(
             replace(before)
             "${before.name}: ${e.userMessage()}".also { _messages.tryEmit(it) }
         }
+    }
+
+    /** Speaks [message] on the speakers; returns why it didn't work, if it didn't. */
+    suspend fun announce(deviceIds: List<String>, message: String, volume: Int? = null): Failure = try {
+        val response = api().announce(AnnounceRequest(deviceIds, message.trim(), volume))
+        if (!response.isSuccessful) throw retrofit2.HttpException(response)
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.userMessage()
     }
 
     suspend fun rename(deviceId: String, name: String?) = patch(deviceId, buildJsonObject {

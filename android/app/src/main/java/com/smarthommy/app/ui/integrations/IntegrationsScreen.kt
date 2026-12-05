@@ -217,7 +217,8 @@ private fun realtimeLine(info: IntegrationInfo): String? = when (info.health?.re
     "disconnected" -> "Instant updates unavailable, refreshing periodically" +
         (info.health.realtimeError?.let { ": $it" } ?: "")
     "disabled" -> "Instant updates off, refreshing periodically"
-    else -> null
+    // Google Cast: "Bridge “Raspberry Pi” connected"; when it isn't, the problem line below says so.
+    else -> info.health?.takeIf { it.ok && it.bridgeConnected == true }?.message
 }
 
 private fun ago(iso: String): String = runCatching {

@@ -3,10 +3,12 @@ package com.smarthommy.app.ui
 import com.smarthommy.app.data.model.Brightness
 import com.smarthommy.app.data.model.Device
 import com.smarthommy.app.data.model.Lock
+import com.smarthommy.app.data.model.Media
 import com.smarthommy.app.data.model.OnOff
 import com.smarthommy.app.data.model.OpenClose
 import com.smarthommy.app.data.model.Sensor
 import com.smarthommy.app.data.model.Thermostat
+import com.smarthommy.app.data.model.Volume
 
 /** Formats a number without a trailing ".0". */
 fun Double.pretty(): String = if (this % 1.0 == 0.0) toLong().toString() else "%.1f".format(this)
@@ -49,6 +51,7 @@ fun Device.statusLine(): String {
         }
     }
     cap<Lock>()?.let { return if (it.state.locked) "Locked" else "Unlocked" }
+    cap<Media>()?.let { m -> return speakerStatus(m.state, cap<Volume>()?.state) }
     val on = cap<OnOff>()?.state?.on
     if (on != null) {
         if (!on) return "Off"
@@ -58,4 +61,28 @@ fun Device.statusLine(): String {
     }
     val s = sensors.filter { it.state.kind != "battery" }
     return if (s.isEmpty()) "Online" else s.take(2).joinToString(" · ") { it.state.display() }
+}
+
+/** "Playing · Bohemian Rhapsody", "Paused · Spotify", "Idle · 40%", "Idle · Muted". */
+fun speakerStatus(media: Media.State, volume: Volume.State?): String {
+    val what = media.title ?: media.app
+    val status = when (media.status) {
+        "playing" -> "Playing"
+        "paused" -> "Paused"
+        "buffering" -> "Loading"
+        else -> "Idle"
+    }
+    val detail = if (media.status == "idle" || what == null) {
+        volume?.let { if (it.muted) "Muted" else "${it.level}%" }
+    } else {
+        what
+    }
+    return listOfNotNull(status, detail).joinToString(" · ")
+}
+
+/** "Bohemian Rhapsody — Queen", or the app when there's no title; null when nothing is loaded. */
+fun Media.State.nowPlaying(): String? = when {
+    status == "idle" -> null
+    title != null -> listOfNotNull(title, artist).joinToString(" — ")
+    else -> app
 }

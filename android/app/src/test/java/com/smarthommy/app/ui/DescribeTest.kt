@@ -7,6 +7,8 @@ import com.smarthommy.app.data.model.AutomationsResponse
 import com.smarthommy.app.data.model.Command
 import com.smarthommy.app.data.model.Condition
 import com.smarthommy.app.data.model.Device
+import com.smarthommy.app.data.model.Media
+import com.smarthommy.app.data.model.applying
 import com.smarthommy.app.data.model.ScenesResponse
 import com.smarthommy.app.data.model.Trigger
 import com.smarthommy.app.data.model.toDeviceCommand
@@ -148,6 +150,48 @@ class DescribeTest {
         assertEquals(
             "Ran yesterday at 16:47 · next today at 16:46",
             automationMeta(automations[0], now, ZoneId.of("Europe/Berlin")),
+        )
+    }
+
+    @Test
+    fun speakers() {
+        val speaker = AppJson.decodeFromString<Device>(TestData.SPEAKER_JSON)
+        val all = devices + speaker
+        assertEquals("Playing · Here Comes the Sun", speaker.statusLine())
+        assertEquals("Here Comes the Sun — The Beatles", speaker.cap<Media>()!!.state.nowPlaying())
+        val idle = speaker.applying(Command.MediaAction("stop"))
+        assertEquals("Idle · 40%", idle.statusLine())
+        assertEquals(null, idle.cap<Media>()!!.state.nowPlaying())
+        assertEquals("Idle · Muted", idle.applying(Command.SetVolume(muted = true)).statusLine())
+        assertEquals("Paused · YouTube Music", speakerStatus(Media.State("paused", app = "YouTube Music"), null))
+
+        assertEquals(
+            "Say “Dinner's ready” on Kitchen speaker",
+            describeAction(Action.Announce(listOf("d8"), "Dinner's ready"), all, scenes),
+        )
+        assertEquals("Say “…” on Kitchen speaker and Desk lamp", describeAction(Action.Announce(listOf("d8", "d1"), ""), all, scenes))
+        assertEquals("Say “Hi” on 3 speakers", describeAction(Action.Announce(listOf("a", "b", "c"), "Hi"), all, scenes))
+        assertEquals("Set Kitchen speaker volume to 25%", describeCommand(Command.SetVolume(level = 25).toDeviceCommand(), "Kitchen speaker"))
+        assertEquals("Mute Kitchen speaker", describeCommand(Command.SetVolume(muted = true).toDeviceCommand(), "Kitchen speaker"))
+        assertEquals("Pause Kitchen speaker", describeCommand(Command.MediaAction("pause").toDeviceCommand(), "Kitchen speaker"))
+        assertEquals(command("Volume", "level" to 40), speaker.firstCommand())
+    }
+
+    @Test
+    fun `an announce step needs a message and speakers that exist`() {
+        val speaker = AppJson.decodeFromString<Device>(TestData.SPEAKER_JSON)
+        val draft = AutomationDraft("Dinner", trigger = Trigger.Time("18:30"), actions = listOf(Action.Announce(listOf("d8"), " Dinner's ready ", 70)))
+        assertTrue(draft.canSave(devices + speaker))
+        assertFalse(draft.canSave(devices))
+        assertFalse(draft.copy(actions = listOf(Action.Announce(listOf("d8"), "  "))).canSave(devices + speaker))
+        assertFalse(draft.copy(actions = listOf(Action.Announce(emptyList(), "Hi"))).canSave(devices + speaker))
+        assertEquals(
+            """{"type":"announce","deviceIds":["d8"],"message":"Dinner's ready","volume":70}""",
+            AppJson.encodeToString(Action.serializer(), draft.toInput().actions[0]),
+        )
+        assertEquals(
+            Action.Announce(listOf("d8"), "Hi"),
+            AppJson.decodeFromString(Action.serializer(), """{"type":"announce","deviceIds":["d8"],"message":"Hi"}"""),
         )
     }
 }

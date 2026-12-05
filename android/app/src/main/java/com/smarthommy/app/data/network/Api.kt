@@ -1,5 +1,6 @@
 package com.smarthommy.app.data.network
 
+import com.smarthommy.app.data.model.AnnounceRequest
 import com.smarthommy.app.data.model.ApiError
 import com.smarthommy.app.data.model.AppJson
 import com.smarthommy.app.data.model.Automation
@@ -56,6 +57,8 @@ interface ApiService {
     @GET("devices/{id}") suspend fun device(@Path("id") id: String): Device
 
     @POST("devices/{id}/commands") suspend fun command(@Path("id") id: String, @Body body: JsonObject): Device
+
+    @POST("devices/announce") suspend fun announce(@Body body: AnnounceRequest): retrofit2.Response<Unit>
 
     @PATCH("devices/{id}") suspend fun updateDevice(@Path("id") id: String, @Body body: JsonObject): Device
 

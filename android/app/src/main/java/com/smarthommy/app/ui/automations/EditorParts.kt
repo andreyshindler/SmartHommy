@@ -55,6 +55,7 @@ import com.smarthommy.app.data.model.Days
 import com.smarthommy.app.data.model.Device
 import com.smarthommy.app.data.model.DeviceCommand
 import com.smarthommy.app.data.model.Thermostat
+import com.smarthommy.app.data.model.Volume
 import com.smarthommy.app.data.model.snap
 import com.smarthommy.app.ui.components.Card
 import com.smarthommy.app.ui.components.appChipBorder
@@ -276,6 +277,8 @@ private val SettableCapabilities = listOf(
     "Thermostat" to "Heating",
     "OpenClose" to "Position",
     "Lock" to "Lock",
+    "Volume" to "Volume",
+    "Media" to "Playback",
 )
 
 fun Device.settableCapabilities(): List<Pair<String, String>> =
@@ -308,6 +311,8 @@ fun Device.defaultCommand(capability: String): DeviceCommand = when (capability)
     }
     "OpenClose" -> command("OpenClose", "percent" to 100)
     "Lock" -> command("Lock", "locked" to true)
+    "Volume" -> command("Volume", "level" to (cap<Volume>()?.state?.level ?: 30))
+    "Media" -> command("Media", "action" to "pause")
     else -> command(capability)
 }
 
@@ -348,6 +353,14 @@ fun DeviceCommandEditor(device: Device?, cmd: DeviceCommand, onChange: (DeviceCo
             (cmd.bool("locked") ?: true).toString(),
             Palette.Amber,
         ) { onChange(command("Lock", "locked" to (it == "true"))) }
+        "Volume" -> LabelledSlider("Volume", cmd.int("level") ?: 30, 0..100, "%", step = 5) {
+            onChange(command("Volume", "level" to it))
+        }
+        "Media" -> Segmented(
+            listOf("play" to "Resume", "pause" to "Pause", "stop" to "Stop"),
+            cmd.string("action") ?: "pause",
+            Palette.Amber,
+        ) { onChange(command("Media", "action" to it)) }
     }
 }
 

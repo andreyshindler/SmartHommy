@@ -88,6 +88,15 @@ object TestData {
       "capabilities": [{"type": "OnOff", "state": {"on": true}}]
     }"""
 
+    /** A Nest speaker from the Google Cast integration, playing music. */
+    const val SPEAKER_JSON = """{
+      "id": "d8", "integrationId": "cast", "externalId": "cast-kitchen", "name": "Kitchen speaker", "kind": "speaker", "online": true,
+      "capabilities": [
+        {"type": "Volume", "state": {"level": 40, "muted": false}},
+        {"type": "Media", "state": {"status": "playing", "app": "Spotify", "title": "Here Comes the Sun", "artist": "The Beatles"}}
+      ]
+    }"""
+
     /** GET /google when linked, as the backend sends it. */
     const val GOOGLE_JSON = """{
       "configured": true,

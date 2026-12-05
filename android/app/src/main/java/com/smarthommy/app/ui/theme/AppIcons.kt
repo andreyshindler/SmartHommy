@@ -46,6 +46,10 @@ object AppIcons {
     val Edit by lazy { icon("edit", "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4") }
     val Trash by lazy { icon("trash", "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3") }
     val Play by lazy { icon("play", "M7 4l13 8-13 8z") }
+    val Pause by lazy { icon("pause", "M7 4h3v16H7zM14 4h3v16h-3z") }
+    val Stop by lazy { icon("stop", "M6 6h12v12H6z") }
+    val VolumeOn by lazy { icon("volume", "M4 9h4l5-4v14l-5-4H4z", "M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12") }
+    val VolumeOff by lazy { icon("volume-off", "M4 9h4l5-4v14l-5-4H4z", "M17 9l5 6M22 9l-5 6") }
     val Clock by lazy { icon("clock", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", "M12 7v5l3 2") }
     val Close by lazy { icon("close", "M6 6l12 12M18 6L6 18") }
 

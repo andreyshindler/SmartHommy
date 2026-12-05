@@ -5,6 +5,8 @@ import com.smarthommy.app.data.model.Brightness
 import com.smarthommy.app.data.model.ColorRgb
 import com.smarthommy.app.data.model.Command
 import com.smarthommy.app.data.model.Device
+import com.smarthommy.app.data.model.Media
+import com.smarthommy.app.data.model.Volume
 import com.smarthommy.app.data.model.OnOff
 import com.smarthommy.app.data.model.OpenClose
 import com.smarthommy.app.data.model.Thermostat
@@ -88,5 +90,29 @@ class ModelsTest {
         assertNull(s.humidity)
         assertEquals(2, s.devicesOnline)
         assertEquals(3, s.devicesTotal)
+    }
+
+    @Test
+    fun `speakers decode, and volume and playback commands apply like on the server`() {
+        val speaker = AppJson.decodeFromString<Device>(TestData.SPEAKER_JSON)
+        assertEquals(true, speaker.isSpeaker)
+        assertEquals(false, device.isSpeaker)
+        assertEquals(Volume.State(40, false), speaker.cap<Volume>()!!.state)
+        assertEquals("Here Comes the Sun", speaker.cap<Media>()!!.state.title)
+
+        val muted = speaker.applying(Command.SetVolume(muted = true))
+        assertEquals(Volume.State(40, true), muted.cap<Volume>()!!.state)
+        assertEquals(Volume.State(60, false), muted.applying(Command.SetVolume(level = 60)).cap<Volume>()!!.state) // louder unmutes
+        assertEquals(Volume.State(0, true), muted.applying(Command.SetVolume(level = 0)).cap<Volume>()!!.state)
+
+        val paused = speaker.applying(Command.MediaAction("pause"))
+        assertEquals("paused", paused.cap<Media>()!!.state.status)
+        assertEquals("Spotify", paused.cap<Media>()!!.state.app)
+        val stopped = paused.applying(Command.MediaAction("stop"))
+        assertEquals(Media.State("idle"), stopped.cap<Media>()!!.state)
+        assertEquals(stopped, stopped.applying(Command.MediaAction("play"))) // nothing loaded to play
+
+        assertEquals("""{"capability":"Volume","params":{"level":100}}""", Command.SetVolume(level = 140).toJson().toString())
+        assertEquals("""{"capability":"Media","params":{"action":"stop"}}""", Command.MediaAction("stop").toJson().toString())
     }
 }

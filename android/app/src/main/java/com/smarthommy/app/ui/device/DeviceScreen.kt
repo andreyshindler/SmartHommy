@@ -63,6 +63,8 @@ import com.smarthommy.app.ui.sensorLabel
 import com.smarthommy.app.ui.statusLine
 import com.smarthommy.app.ui.theme.AppIcons
 import com.smarthommy.app.ui.theme.Palette
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -72,7 +74,19 @@ class DeviceViewModel(private val home: HomeRepository, val deviceId: String) : 
     val device = home.state.map { it.device(deviceId) }.stateIn(viewModelScope, SharingStarted.Eagerly, home.state.value.device(deviceId))
     val rooms = home.state.map { it.rooms }.stateIn(viewModelScope, SharingStarted.Eagerly, home.state.value.rooms)
 
+    private val _announce = MutableStateFlow(AnnounceState())
+    val announce = _announce.asStateFlow()
+
     fun send(cmd: Command) = viewModelScope.launch { home.send(deviceId, cmd) }
+    fun announce(message: String) {
+        val text = message.trim()
+        if (text.isEmpty() || _announce.value.sending) return
+        _announce.value = AnnounceState(sending = true)
+        viewModelScope.launch {
+            val failure = home.announce(listOf(deviceId), text)
+            _announce.value = if (failure == null) AnnounceState(sent = text) else AnnounceState(error = failure)
+        }
+    }
     fun rename(name: String?) = viewModelScope.launch { home.rename(deviceId, name) }
     fun moveTo(roomId: String?) = viewModelScope.launch { home.moveToRoom(deviceId, roomId) }
     fun favourite(value: Boolean) = viewModelScope.launch { home.setFavourite(deviceId, value) }
@@ -86,6 +100,7 @@ fun DeviceRoute(deviceId: String, onBack: () -> Unit) {
     val vm = containerViewModel(key = "device-$deviceId") { DeviceViewModel(it.home, deviceId) }
     val device by vm.device.collectAsStateWithLifecycle()
     val rooms by vm.rooms.collectAsStateWithLifecycle()
+    val announce by vm.announce.collectAsStateWithLifecycle()
     val d = device
     if (d == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -102,6 +117,8 @@ fun DeviceRoute(deviceId: String, onBack: () -> Unit) {
         onMove = vm::moveTo,
         onCreateRoom = vm::createRoomAndMove,
         onFavourite = vm::favourite,
+        announce = announce,
+        onAnnounce = vm::announce,
     )
 }
 
@@ -115,8 +132,14 @@ fun DeviceScreen(
     onMove: (String?) -> Unit,
     onCreateRoom: (String) -> Unit,
     onFavourite: (Boolean) -> Unit,
+    announce: AnnounceState = AnnounceState(),
+    onAnnounce: (String) -> Unit = {},
 ) {
-    val accent = if (device.cap<Thermostat>() != null) Palette.Blue else Palette.Amber
+    val accent = when {
+        device.cap<Thermostat>() != null -> Palette.Blue
+        device.isSpeaker -> Palette.Teal
+        else -> Palette.Amber
+    }
     var menuOpen by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var choosingRoom by remember { mutableStateOf(false) }
@@ -163,6 +186,7 @@ fun DeviceScreen(
         }
 
         DeviceControls(device, accent, onCommand)
+        SpeakerControls(device, accent, announce, onCommand, onAnnounce)
 
         val sensors = device.sensors
         if (sensors.isNotEmpty()) {

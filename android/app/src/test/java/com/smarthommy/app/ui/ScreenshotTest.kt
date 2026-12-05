@@ -155,6 +155,35 @@ class ScreenshotTest {
         DeviceScreen(devices[2], rooms, {}, {}, {}, {}, {}, {})
     }
 
+    private val speaker = device(TestData.SPEAKER_JSON)
+
+    @Test
+    fun speaker() = capture("device-speaker") {
+        DeviceScreen(
+            speaker.copy(roomId = "r3"), rooms, {}, {}, {}, {}, {}, {},
+            announce = com.smarthommy.app.ui.device.AnnounceState(sent = "Dinner's ready"),
+        )
+    }
+
+    @Test
+    fun announceStep() = capture("automation-announce") {
+        AutomationEditorScreen(
+            ui = EditorUi(
+                AutomationDraft(
+                    "Dinner time",
+                    trigger = com.smarthommy.app.data.model.Trigger.Time("18:30", listOf(1, 2, 3, 4, 5)),
+                    actions = listOf(
+                        com.smarthommy.app.data.model.Action.Announce(listOf("d8"), "Dinner's ready, come to the kitchen", 60),
+                        com.smarthommy.app.data.model.Action.Device("d8", com.smarthommy.app.ui.automations.command("Volume", "level" to 25)),
+                    ),
+                ),
+                isNew = true,
+            ),
+            devices = automationDevices + speaker, scenes = scenes, settings = automationsState.settings, runs = emptyList(), running = false,
+            onEdit = {}, onSave = {}, onDelete = {}, onRun = {}, onBack = {}, now = now, zone = london,
+        )
+    }
+
     @Test
     fun integrations() = capture("integrations") {
         val tuya = IntegrationInfo(

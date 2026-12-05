@@ -84,6 +84,20 @@ data class Sensor(val state: State, override val type: String = "Sensor") : Capa
     }
 }
 
+/** Speaker volume, 0–100. */
+@Serializable
+data class Volume(val state: State, override val type: String = "Volume") : Capability {
+    @Serializable data class State(val level: Int, val muted: Boolean = false)
+}
+
+/** What a speaker is doing; app, title and artist only while something is loaded. */
+@Serializable
+data class Media(val state: State, override val type: String = "Media") : Capability {
+    /** status: "playing" | "paused" | "buffering" | "idle". */
+    @Serializable
+    data class State(val status: String, val app: String? = null, val title: String? = null, val artist: String? = null)
+}
+
 /** A capability this app version doesn't know yet; kept so the device still loads. */
 @Serializable(with = UnknownCapabilitySerializer::class)
 data class UnknownCapability(override val type: String, val raw: JsonObject = JsonObject(emptyMap())) : Capability
@@ -99,6 +113,8 @@ object CapabilitySerializer : JsonContentPolymorphicSerializer<Capability>(Capab
             "OpenClose" -> OpenClose.serializer()
             "Lock" -> Lock.serializer()
             "Sensor" -> Sensor.serializer()
+            "Volume" -> Volume.serializer()
+            "Media" -> Media.serializer()
             else -> UnknownCapabilitySerializer
         }
 }
@@ -131,6 +147,8 @@ data class Device(
 ) {
     inline fun <reified T : Capability> cap(): T? = capabilities.filterIsInstance<T>().firstOrNull()
     val sensors: List<Sensor> get() = capabilities.filterIsInstance<Sensor>()
+    /** Can speak announcements (a Google Cast speaker, for now). */
+    val isSpeaker: Boolean get() = cap<Media>() != null
 }
 
 @Serializable
@@ -161,6 +179,8 @@ data class IntegrationHealth(val ok: Boolean, val message: String? = null, val d
     /** Tuya: "connected" | "connecting" | "disconnected" | "disabled". */
     val realtime: String? get() = details?.get("realtime")?.jsonPrimitive?.content
     val realtimeError: String? get() = details?.get("realtimeError")?.jsonPrimitive?.content
+    /** Google Cast: whether the home bridge is connected (null for other integrations). */
+    val bridgeConnected: Boolean? get() = details?.get("bridgeConnected")?.jsonPrimitive?.booleanOrNull
 }
 
 @Serializable
@@ -182,6 +202,9 @@ data class AvailableIntegration(
     val description: String = "",
     val configSchema: JsonObject,
 )
+
+/** POST /devices/announce: speak [message] on the speakers, at [volume] just for the announcement. */
+@Serializable data class AnnounceRequest(val deviceIds: List<String>, val message: String, val volume: Int? = null)
 
 @Serializable data class DevicesResponse(val devices: List<Device>)
 @Serializable data class RoomsResponse(val rooms: List<Room>)

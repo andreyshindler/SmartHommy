@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,6 +50,7 @@ import com.smarthommy.app.data.network.userMessage
 import com.smarthommy.app.ui.components.Card
 import com.smarthommy.app.ui.components.SectionLabel
 import com.smarthommy.app.ui.containerViewModel
+import com.smarthommy.app.ui.device.ANNOUNCE_MAX
 import com.smarthommy.app.ui.device.Segmented
 import com.smarthommy.app.ui.theme.Palette
 import kotlinx.coroutines.CancellationException
@@ -74,7 +76,8 @@ data class AutomationDraft(
         val known = devices.map { it.id }.toSet()
         val matchesOk = (listOf(trigger) + conditions).filterIsInstance<StateMatch>().all { it.deviceId in known }
         val actionsOk = actions.filterIsInstance<Action.Device>().all { it.deviceId in known } &&
-            actions.filterIsInstance<Action.Notify>().all { it.message.isNotBlank() }
+            actions.filterIsInstance<Action.Notify>().all { it.message.isNotBlank() } &&
+            actions.filterIsInstance<Action.Announce>().all { a -> a.message.isNotBlank() && a.deviceIds.isNotEmpty() && a.deviceIds.all { it in known } }
         return name.isNotBlank() && actions.isNotEmpty() && matchesOk && actionsOk
     }
 
@@ -83,7 +86,13 @@ data class AutomationDraft(
         enabled,
         trigger,
         conditions,
-        actions.map { if (it is Action.Notify) Action.Notify(it.message.trim(), it.title?.trim()?.ifEmpty { null }) else it },
+        actions.map {
+            when (it) {
+                is Action.Notify -> Action.Notify(it.message.trim(), it.title?.trim()?.ifEmpty { null })
+                is Action.Announce -> it.copy(message = it.message.trim())
+                else -> it
+            }
+        },
     )
 }
 
@@ -290,6 +299,9 @@ fun AutomationEditorScreen(
             "Scene" to scenes.takeIf { it.isNotEmpty() }?.let { { pickingScene = true } },
             "Wait" to { onEdit { d -> d.copy(actions = d.actions + Action.Delay(60)) } },
             "Notify" to { onEdit { d -> d.copy(actions = d.actions + Action.Notify("")) } },
+            "Announce" to devices.firstOrNull { it.isSpeaker }?.let { speaker ->
+                { onEdit { d -> d.copy(actions = d.actions + Action.Announce(listOf(speaker.id), "")) } }
+            },
         )
 
         if (!ui.isNew) {
@@ -421,6 +433,7 @@ private fun actionTitle(a: Action, i: Int) = "${i + 1}. " + when (a) {
     is Action.RunScene -> "Run a scene"
     is Action.Delay -> "Wait"
     is Action.Notify -> "Send a notification"
+    is Action.Announce -> "Announce on speakers"
 }
 
 @Composable
@@ -478,7 +491,75 @@ private fun ActionEditor(a: Action, devices: List<Device>, scenes: List<Scene>, 
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+        is Action.Announce -> AnnounceEditor(a, devices, onChange)
     }
+}
+
+/** Typical announcement volumes; null keeps each speaker's own volume. */
+private val AnnounceVolumes = listOf<Int?>(null, 30, 50, 70, 100)
+
+@Composable
+private fun AnnounceEditor(a: Action.Announce, devices: List<Device>, onChange: (Action) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    val speakers = devices.filter { it.isSpeaker }
+    PickerRow("Speakers", if (a.deviceIds.isEmpty()) "Choose…" else speakerNames(a.deviceIds, devices), onClick = { picking = true })
+    OutlinedTextField(
+        value = a.message,
+        onValueChange = { v -> onChange(a.copy(message = v.take(ANNOUNCE_MAX))) },
+        label = { Text("Say") },
+        placeholder = { Text("The washing machine has finished") },
+        isError = a.message.isBlank(),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text("Volume", color = Palette.TextSoft)
+    Chips(AnnounceVolumes.map { (it ?: -1) to (it?.let { v -> "$v%" } ?: "As is") }, a.volume ?: -1) { v ->
+        onChange(a.copy(volume = v.takeIf { it >= 0 }))
+    }
+    Text(
+        "Stops whatever the speakers are playing, then puts their volume back.",
+        color = Palette.Muted,
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (picking) {
+        SpeakerPickerDialog(speakers, a.deviceIds, onDone = { ids -> picking = false; onChange(a.copy(deviceIds = ids)) }) { picking = false }
+    }
+}
+
+@Composable
+private fun SpeakerPickerDialog(speakers: List<Device>, selected: List<String>, onDone: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    var chosen by remember { mutableStateOf(selected.toSet()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Announce on") },
+        text = {
+            if (speakers.isEmpty()) {
+                Text("No speakers yet. Connect Google Cast speakers in Integrations.", color = Palette.Muted)
+            } else {
+                LazyColumn {
+                    items(speakers, key = { it.id }) { d ->
+                        val on = d.id in chosen
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .toggleable(on, role = Role.Checkbox) { chosen = if (it) chosen + d.id else chosen - d.id }
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = on, onCheckedChange = null)
+                            Text(d.name, modifier = Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            }
+        },
+        // Keep the server's order of speakers, not the order they were ticked.
+        confirmButton = {
+            TextButton(onClick = { onDone(speakers.map { it.id }.filter { it in chosen }) }, enabled = chosen.isNotEmpty()) { Text("Done") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable

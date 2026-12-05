@@ -88,6 +88,15 @@ fun describeAction(a: Action, devices: List<Device>, scenes: List<Scene>): Strin
     is Action.RunScene -> "Run ${scenes.firstOrNull { it.id == a.sceneId }?.name ?: "a deleted scene"}"
     is Action.Delay -> "Wait ${describeDuration(a.seconds)}"
     is Action.Notify -> "Notify: “${a.message.ifBlank { "…" }}”"
+    is Action.Announce -> "Say “${a.message.ifBlank { "…" }}” on ${speakerNames(a.deviceIds, devices)}"
+}
+
+/** "Kitchen speaker", "Kitchen and Bedroom", "3 speakers". */
+fun speakerNames(ids: List<String>, devices: List<Device>): String = when (ids.size) {
+    0 -> "no speakers"
+    1 -> deviceName(ids[0], devices)
+    2 -> "${deviceName(ids[0], devices)} and ${deviceName(ids[1], devices)}"
+    else -> "${ids.size} speakers"
 }
 
 fun describeDuration(seconds: Int): String = when {
@@ -126,6 +135,16 @@ fun describeCommand(cmd: DeviceCommand, name: String): String = when (cmd.capabi
         else -> "Open $name to $p%"
     }
     "Lock" -> if (cmd.bool("locked") == true) "Lock $name" else "Unlock $name"
+    "Volume" -> when {
+        cmd.int("level") != null -> "Set $name volume to ${cmd.int("level")}%"
+        cmd.bool("muted") == true -> "Mute $name"
+        else -> "Unmute $name"
+    }
+    "Media" -> when (cmd.string("action")) {
+        "play" -> "Resume $name"
+        "pause" -> "Pause $name"
+        else -> "Stop $name"
+    }
     else -> "${cmd.capability} on $name"
 }
 
